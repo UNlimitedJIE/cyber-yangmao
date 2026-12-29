@@ -306,6 +306,7 @@ class _SafeTaskButtonRecognition(CustomRecognition):
         max_y = int(params.get("max_y", 99999))
         row_tol = int(params.get("row_tolerance", 85))
         require_screen = list(params.get("require_screen_keywords", []))
+        require_row = list(params.get("require_row_keywords", []))
 
         boxes = self._ocr_cache.get_boxes(context, argv.image)
         if require_screen:
@@ -329,6 +330,8 @@ class _SafeTaskButtonRecognition(CustomRecognition):
                 and abs((other.box[1] + other.box[3] // 2) - btn_cy) <= row_tol
             ]
             row_summary = " ".join(row_texts)
+            if require_row and not any(req in row_summary for req in require_row):
+                continue
             if any(bad in row_summary for bad in all_skip):
                 continue
             return CustomRecognition.AnalyzeResult(
@@ -559,6 +562,80 @@ class _HumanBrowseAction(CustomAction):
         return CustomAction.RunResult(success=True)
 
 
+class _CrossAppQuickVisitAction(CustomAction):
+    """Handles cross-app jump tasks (e.g. Taobao -> Alipay mini-programs) with human confirm prompt."""
+
+    CONFIRM_KEYWORDS = ("想要打开", "打开“支付宝”", "打开支付宝", "允许打开")
+
+    def __init__(
+        self, config: AppConfig, state: GuardRuntimeState, ocr_cache: _FrameOcrCache
+    ) -> None:
+        super().__init__()
+        self._config = config
+        self._state = state
+        self._ocr_cache = ocr_cache
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        params = _parse_custom_param(argv.custom_action_param)
+        stay_sec = float(params.get("stay_sec", 4.0))
+        confirm_wait_sec = float(params.get("confirm_wait_sec", 35.0))
+        return_package = str(
+            params.get("return_package", "com.taobao.taobao/com.taobao.tao.welcome.Welcome")
+        )
+
+        controller = context.tasker.controller
+        humanized_sleep(0.8, 1.3)
+
+        # Check if Android/ColorOS popped a system "想要打开支付宝小程序" dialog -> prompt human!
+        controller.post_screencap().wait()
+        image = controller.cached_image
+        if image is not None:
+            texts = [b.text for b in self._ocr_cache.get_boxes(context, image)]
+            joined = " ".join(texts)
+            if any(kw in joined for kw in self.CONFIRM_KEYWORDS):
+                msg = (
+                    "检测到跨 App 跳转确认框，请在手机或投屏窗口手动点击「打开」"
+                    "（可勾选「始终允许打开」），等待最长 35 秒..."
+                )
+                print(f"\n⚠️  [需要人工确认] {msg}", flush=True)
+                if self._config.notify.macos_desktop_alert:
+                    send_macos_alert("cyber-yangmao 需要手动点击确认", msg)
+
+                deadline = time.monotonic() + confirm_wait_sec
+                while time.monotonic() < deadline:
+                    time.sleep(1.5)
+                    controller.post_screencap().wait()
+                    cur_img = controller.cached_image
+                    if cur_img is None:
+                        continue
+                    cur_texts = [b.text for b in self._ocr_cache.get_boxes(context, cur_img)]
+                    cur_joined = " ".join(cur_texts)
+                    if not any(kw in cur_joined for kw in self.CONFIRM_KEYWORDS):
+                        break
+
+        # Brief natural stay on the destination mini-program so the visit reward registers
+        actual_stay = stay_sec + random.uniform(0.4, 1.6)
+        time.sleep(actual_stay)
+
+        # Safety check before returning
+        controller.post_screencap().wait()
+        end_img = controller.cached_image
+        if end_img is not None:
+            end_texts = [b.text for b in self._ocr_cache.get_boxes(context, end_img)]
+            verdict = evaluate_screen_texts(end_texts, self._config.guards)
+            if verdict.status == "fail_closed":
+                self._state.stopped_by_guard = True
+                self._state.guard_reason = verdict.reason
+                context.tasker.post_stop()
+                return CustomAction.RunResult(success=True)
+
+        # Switch cleanly back to the source app (e.g. Taobao)
+        if return_package:
+            controller.post_start_app(return_package).wait()
+            humanized_sleep(1.0, 1.6)
+        return CustomAction.RunResult(success=True)
+
+
 class _HumanDelayAction(CustomAction):
     """Randomized sleep node for anti-robotic cadence inside pipelines."""
 
@@ -656,6 +733,9 @@ def _build_session(
     resource.register_custom_action("AbortFlow", _AbortFlowAction(config, state))
     resource.register_custom_action("PauseForHuman", _PauseForHumanAction(config, state))
     resource.register_custom_action("HumanBrowse", _HumanBrowseAction(config, state, ocr_cache))
+    resource.register_custom_action(
+        "CrossAppQuickVisit", _CrossAppQuickVisitAction(config, state, ocr_cache)
+    )
     resource.register_custom_action("HumanDelay", _HumanDelayAction(config))
 
     bundle_job = resource.post_bundle(config.resource_path).wait()

@@ -55,12 +55,17 @@ android:
     taobao_coin:
       enabled: true
       entry: "TaobaoCoinStart"
-      description: "淘宝：淘金币签到与纯浏览任务"
+      description: "淘宝：淘金币签到、累计奖励、支付宝跨端逛逛与纯浏览任务"
+      package: "com.taobao.taobao"
+    taobao_redpacket:
+      enabled: true
+      entry: "TaobaoRedPacketStart"
+      description: "淘宝：红包签到领现金/元宝与纯浏览任务"
       package: "com.taobao.taobao"
     alipay_market:
       enabled: true
       entry: "AlipayMarketStart"
-      description: "支付宝：惊喜集市、会员积分与纯浏览任务"
+      description: "支付宝：惊喜市集、会员积分与纯浏览任务"
       package: "com.eg.android.AlipayGphone"
     sgcc_power:
       enabled: true

@@ -11,7 +11,7 @@ def test_all_pipelines_load_in_maaframework() -> None:
     cfg = load_config()
     pipeline_dir = cfg.pipeline_dir
     files = sorted(pipeline_dir.glob("*.json"))
-    assert len(files) >= 5
+    assert len(files) >= 6
 
     resource = Resource()
     job = resource.post_pipeline(pipeline_dir).wait()

@@ -14,11 +14,11 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinScrollDrawer",
       "TaobaoCoinClaimTopBonus",
@@ -45,11 +45,11 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinScrollDrawer",
       "TaobaoCoinClaimTopBonus",
@@ -79,7 +79,6 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoOpenCoinEntry"
     ]
@@ -106,7 +105,6 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimTopBonus",
       "TaobaoCoinSignIn",
@@ -130,7 +128,6 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinSignIn",
       "TaobaoCoinOpenTaskDrawer"
@@ -161,7 +158,6 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinOpenTaskDrawer"
     ]
@@ -184,16 +180,16 @@
     "pre_delay": 60,
     "post_delay": 750,
     "rate_limit": 200,
-    "max_hit": 8,
+    "max_hit": 10,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinScrollDrawer"
     ]
@@ -221,11 +217,11 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinScrollDrawer"
     ]
@@ -252,12 +248,74 @@
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
-      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinScrollDrawer"
+    ]
+  },
+  "TaobaoCoinDoAlipayJumpTask": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["去逛逛", "逛一逛", "去完成"],
+          "require_screen_keywords": ["赚金币抵钱", "今日累计奖励", "完成进度"],
+          "require_row_keywords": [
+            "蚂蚁庄园",
+            "蚂蚁森林",
+            "神奇海洋",
+            "支付宝农场",
+            "蚂蚁新村",
+            "点击去逛"
+          ],
+          "min_btn_x": 460,
+          "min_y": 520
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 700,
+    "rate_limit": 200,
+    "max_hit": 5,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "TaobaoCoinAlipayVisitAction"
+    ]
+  },
+  "TaobaoCoinAlipayVisitAction": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "CrossAppQuickVisit",
+        "custom_action_param": {
+          "stay_sec": 4.0,
+          "confirm_wait_sec": 35.0,
+          "return_package": "com.taobao.taobao/com.taobao.tao.welcome.Welcome"
+        }
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 600,
+    "rate_limit": 200,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonRecoverBack",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimMilestone",
+      "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
+      "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinOpenTaskDrawer",
       "TaobaoCoinScrollDrawer"
     ]
   },
@@ -284,7 +342,7 @@
             "芭芭农场",
             "农场",
             "搜一搜",
-            "语音搜索",
+            "语音",
             "评价",
             "答题",
             "趣味课堂",
@@ -333,6 +391,7 @@
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinOpenTaskDrawer",
       "TaobaoCoinScrollDrawer"
@@ -370,6 +429,7 @@
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimMilestone",
       "TaobaoCoinClaimReward",
+      "TaobaoCoinDoAlipayJumpTask",
       "TaobaoCoinDoBrowseTask",
       "TaobaoCoinScrollDrawer",
       "TaobaoCoinDone"

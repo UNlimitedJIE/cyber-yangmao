@@ -1,0 +1,256 @@
+{
+  "TaobaoRedPacketStart": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "com.taobao.taobao/com.taobao.tao.welcome.Welcome"
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 1500,
+    "rate_limit": 200,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonCancelCrossApp",
+      "[JumpBack]CommonRecoverBack",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketSignIn",
+      "TaobaoRedPacketOpenTasks",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoOpenRedPacketEntry",
+      "TaobaoRedPacketRecoverBack"
+    ]
+  },
+  "TaobaoRedPacketRecoverBack": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 4
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonRecoverBack",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoOpenRedPacketEntry",
+      "TaobaoRedPacketSignIn",
+      "TaobaoRedPacketRecoverBack"
+    ]
+  },
+  "TaobaoOpenRedPacketEntry": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SubstringOcr",
+        "custom_recognition_param": {
+          "expected": ["红包签到", "签到领现金"],
+          "y_offset": -26,
+          "min_y": 150,
+          "max_y": 900
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 1400,
+    "rate_limit": 200,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketSignIn",
+      "TaobaoRedPacketOpenTasks",
+      "TaobaoRedPacketDoBrowseTask"
+    ]
+  },
+  "TaobaoRedPacketSignIn": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["红包签到", "赚元宝", "签到领现金", "元宝", "天天领现金"],
+          "expected": [
+            "立即签到",
+            "签到领",
+            "开红包",
+            "拆红包",
+            "点击领取",
+            "立即领取",
+            "开心收下"
+          ],
+          "min_y": 240,
+          "max_y": 1350
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 900,
+    "rate_limit": 200,
+    "max_hit": 5,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketSignIn",
+      "TaobaoRedPacketOpenTasks",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoRedPacketDone"
+    ]
+  },
+  "TaobaoRedPacketOpenTasks": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["红包签到", "赚元宝", "元宝", "天天领现金"],
+          "expected": [
+            "赚元宝",
+            "做任务赚",
+            "更多任务",
+            "去赚元宝"
+          ],
+          "min_y": 300,
+          "max_y": 1480
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 850,
+    "rate_limit": 200,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketClaimReward",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoRedPacketDone"
+    ]
+  },
+  "TaobaoRedPacketClaimReward": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["领取奖励", "立即领取", "领元宝", "领红包"],
+          "require_screen_keywords": ["赚元宝", "任务", "红包签到", "元宝"],
+          "extra_skip_keywords": ["提现", "邀请", "分享", "拉人"],
+          "min_btn_x": 450,
+          "min_y": 420
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
+    "max_hit": 8,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketClaimReward",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoRedPacketDone"
+    ]
+  },
+  "TaobaoRedPacketDoBrowseTask": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["去逛逛", "去浏览", "去看看", "去完成"],
+          "require_screen_keywords": ["赚元宝", "任务", "红包签到", "元宝"],
+          "extra_skip_keywords": [
+            "提现",
+            "邀请",
+            "分享",
+            "拉人",
+            "下单",
+            "购买",
+            "搜一搜",
+            "语音",
+            "评价",
+            "游戏",
+            "支付宝"
+          ],
+          "min_btn_x": 450,
+          "min_y": 420
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 700,
+    "rate_limit": 200,
+    "max_hit": 6,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonCancelCrossApp",
+      "TaobaoRedPacketBrowseAction"
+    ]
+  },
+  "TaobaoRedPacketBrowseAction": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanBrowse",
+        "custom_action_param": {
+          "seconds": 16,
+          "press_back": true
+        }
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketClaimReward",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoRedPacketOpenTasks",
+      "TaobaoRedPacketDone"
+    ]
+  },
+  "TaobaoRedPacketDone": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay",
+        "custom_action_param": {
+          "min_sec": 0.2,
+          "max_sec": 0.5
+        }
+      }
+    },
+    "next": []
+  }
+}

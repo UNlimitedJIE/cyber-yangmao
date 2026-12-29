@@ -12,6 +12,7 @@ def test_load_example_config() -> None:
     cfg = load_config()
     assert set(cfg.android.flows.keys()) >= {
         "taobao_coin",
+        "taobao_redpacket",
         "alipay_market",
         "sgcc_power",
         "amap_checkin",
