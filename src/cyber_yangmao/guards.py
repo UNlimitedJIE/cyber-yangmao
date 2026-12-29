@@ -67,24 +67,69 @@ def humanized_swipe_coords(
     height: int,
     direction: str = "up",
 ) -> tuple[int, int, int, int, int]:
-    """Generate slight random jittered swipe start/end points and duration (ms).
+    """Generate non-uniform, realistic thumb swipe coordinates & speed (ms).
 
+    Mixes long brisk flicks, medium casual scrolls, and short fine adjustments
+    across varied finger landing zones so consecutive swipes never look like a metronome.
     Returns (x1, y1, x2, y2, duration_ms).
     """
-    x_center = int(width * random.uniform(0.42, 0.58))
-    x_drift = int(width * random.uniform(-0.05, 0.05))
+    # Vary thumb landing zone broadly across the screen (right-handed & center bias)
+    x_center = int(width * random.uniform(0.28, 0.74))
+    x_drift = int(width * random.uniform(-0.09, 0.09))
     x1 = max(20, min(width - 20, x_center))
     x2 = max(20, min(width - 20, x_center + x_drift))
 
+    # Mix 3 realistic swipe amplitudes: long flick / medium scroll / short nudge
+    roll = random.random()
     if direction == "down":
-        y1 = int(height * random.uniform(0.28, 0.36))
-        y2 = int(height * random.uniform(0.68, 0.78))
+        # Back-scrolls are usually shorter and gentler
+        amplitude = random.uniform(0.14, 0.34)
+        y1_frac = random.uniform(0.22, 0.44)
+        y2_frac = min(0.84, y1_frac + amplitude)
+        duration_ms = random.randint(240, 440)
+    elif roll < 0.35:
+        # Brisk long flick to skip past ads/feed
+        amplitude = random.uniform(0.38, 0.56)
+        y1_frac = random.uniform(0.68, 0.84)
+        y2_frac = max(0.16, y1_frac - amplitude)
+        duration_ms = random.randint(150, 260)
+    elif roll < 0.80:
+        # Medium casual scroll
+        amplitude = random.uniform(0.18, 0.36)
+        y1_frac = random.uniform(0.56, 0.78)
+        y2_frac = max(0.18, y1_frac - amplitude)
+        duration_ms = random.randint(220, 390)
     else:
-        y1 = int(height * random.uniform(0.70, 0.80))
-        y2 = int(height * random.uniform(0.24, 0.35))
+        # Small fine adjustment to inspect a product card
+        amplitude = random.uniform(0.09, 0.17)
+        y1_frac = random.uniform(0.48, 0.72)
+        y2_frac = max(0.22, y1_frac - amplitude)
+        duration_ms = random.randint(260, 450)
 
-    duration_ms = random.randint(380, 720)
+    y1 = max(20, min(height - 20, int(height * y1_frac)))
+    y2 = max(20, min(height - 20, int(height * y2_frac)))
     return x1, y1, x2, y2, duration_ms
+
+
+def humanized_browse_pause(remaining_sec: float) -> float:
+    """Return a non-uniform, bursty human pause duration (seconds) between browse swipes.
+
+    Simulates real human browsing: occasional rapid double-flicks, casual skims,
+    and periodic multi-second dwells as if looking at an interesting item.
+    """
+    if remaining_sec <= 0.2:
+        return 0.0
+    roll = random.random()
+    if roll < 0.30:
+        # Quick double-flick burst
+        pause = random.uniform(0.22, 0.50)
+    elif roll < 0.75:
+        # Normal casual skim
+        pause = random.uniform(0.85, 2.05)
+    else:
+        # Pause to look at a product card
+        pause = random.uniform(2.3, 4.1)
+    return min(pause, remaining_sec)
 
 
 def humanized_swipe_path(

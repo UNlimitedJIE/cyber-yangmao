@@ -36,6 +36,7 @@ from cyber_yangmao.config import AndroidFlowConfig, AppConfig
 from cyber_yangmao.guards import (
     GuardVerdict,
     evaluate_screen_texts,
+    humanized_browse_pause,
     humanized_sleep,
     humanized_swipe_coords,
     humanized_swipe_path,
@@ -147,8 +148,70 @@ def _parse_custom_param(raw: Any) -> dict[str, Any]:
     return {}
 
 
+class _FrameOcrCache:
+    """Caches full-frame PP-OCRv5 results so guards/pickers share 1 OCR pass per screen frame."""
+
+    def __init__(self) -> None:
+        self._last_key: tuple[tuple[int, ...], int] | None = None
+        self._last_boxes: list[OcrTextBox] = []
+
+    @staticmethod
+    def _fingerprint(image: Any) -> tuple[tuple[int, ...], int]:
+        shape = tuple(int(s) for s in image.shape)
+        sample = image[::16, ::16].tobytes()
+        return shape, hash(sample)
+
+    def get_boxes(self, context: Context, image: Any) -> list[OcrTextBox]:
+        if image is None:
+            return []
+        key = self._fingerprint(image)
+        if key == self._last_key:
+            return self._last_boxes
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(expected=[".*"]), image
+        )
+        boxes = _extract_ocr_boxes(reco)
+        self._last_key = key
+        self._last_boxes = boxes
+        return boxes
+
+
+class _CachedOcrTextRecognition(CustomRecognition):
+    """Fast regex/substring text matcher backed by the shared per-frame OCR cache."""
+
+    def __init__(self, ocr_cache: _FrameOcrCache) -> None:
+        super().__init__()
+        self._ocr_cache = ocr_cache
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        params = _parse_custom_param(argv.custom_recognition_param)
+        expected = params.get("expected", [])
+        if isinstance(expected, str):
+            expected = [expected]
+        require_screen = list(params.get("require_screen_keywords", []))
+        boxes = self._ocr_cache.get_boxes(context, argv.image)
+        if require_screen:
+            joined = " ".join(b.text for b in boxes)
+            if not any(kw in joined for kw in require_screen):
+                return None
+        for target in expected:
+            for b in boxes:
+                if target in b.text:
+                    return CustomRecognition.AnalyzeResult(
+                        box=b.box,
+                        detail={"matched": target, "text": b.text},
+                    )
+        return None
+
+
 class _SubstringOcrRecognition(CustomRecognition):
     """Finds a substring inside a merged horizontal OCR line and returns its sub-box."""
+
+    def __init__(self, ocr_cache: _FrameOcrCache) -> None:
+        super().__init__()
+        self._ocr_cache = ocr_cache
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
@@ -161,10 +224,7 @@ class _SubstringOcrRecognition(CustomRecognition):
         min_y = int(params.get("min_y", 0))
         max_y = int(params.get("max_y", 99999))
 
-        reco = context.run_recognition_direct(
-            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
-        )
-        boxes = _extract_ocr_boxes(reco)
+        boxes = self._ocr_cache.get_boxes(context, argv.image)
         for target in expected:
             for b in boxes:
                 idx = b.text.find(target)
@@ -215,6 +275,10 @@ class _SafeTaskButtonRecognition(CustomRecognition):
         "淘宝秒杀",
     )
 
+    def __init__(self, ocr_cache: _FrameOcrCache) -> None:
+        super().__init__()
+        self._ocr_cache = ocr_cache
+
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | None:
@@ -225,15 +289,18 @@ class _SafeTaskButtonRecognition(CustomRecognition):
         all_skip = skip_row + extra_skip
         min_btn_x = int(params.get("min_btn_x", 460))
         min_y = int(params.get("min_y", 450))
+        max_y = int(params.get("max_y", 99999))
         row_tol = int(params.get("row_tolerance", 85))
+        require_screen = list(params.get("require_screen_keywords", []))
 
-        reco = context.run_recognition_direct(
-            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
-        )
-        boxes = _extract_ocr_boxes(reco)
+        boxes = self._ocr_cache.get_boxes(context, argv.image)
+        if require_screen:
+            screen_joined = " ".join(b.text for b in boxes)
+            if not any(kw in screen_joined for kw in require_screen):
+                return None
         candidates: list[OcrTextBox] = []
         for b in boxes:
-            if b.box[0] < min_btn_x or b.box[1] < min_y:
+            if b.box[0] < min_btn_x or b.box[1] < min_y or b.box[1] > max_y:
                 continue
             if any(bt in b.text for bt in button_texts):
                 candidates.append(b)
@@ -260,18 +327,16 @@ class _SafeTaskButtonRecognition(CustomRecognition):
 class _FailClosedGuardRecognition(CustomRecognition):
     """Triggers whenever screen OCR contains high-risk payment/checkout/auth keywords."""
 
-    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+    def __init__(self, config: AppConfig, state: GuardRuntimeState, ocr_cache: _FrameOcrCache) -> None:
         super().__init__()
         self._config = config
         self._state = state
+        self._ocr_cache = ocr_cache
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | None:
-        reco = context.run_recognition_direct(
-            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
-        )
-        texts = [b.text for b in _extract_ocr_boxes(reco)]
+        texts = [b.text for b in self._ocr_cache.get_boxes(context, argv.image)]
         verdict = evaluate_screen_texts(texts, self._config.guards)
         if verdict.status == "fail_closed":
             self._state.stopped_by_guard = True
@@ -286,17 +351,15 @@ class _FailClosedGuardRecognition(CustomRecognition):
 class _CaptchaGuardRecognition(CustomRecognition):
     """Triggers when screen OCR shows a CAPTCHA/slider challenge (human handoff only)."""
 
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(self, config: AppConfig, ocr_cache: _FrameOcrCache) -> None:
         super().__init__()
         self._config = config
+        self._ocr_cache = ocr_cache
 
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | None:
-        reco = context.run_recognition_direct(
-            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
-        )
-        texts = [b.text for b in _extract_ocr_boxes(reco)]
+        texts = [b.text for b in self._ocr_cache.get_boxes(context, argv.image)]
         verdict = evaluate_screen_texts(texts, self._config.guards)
         if verdict.status == "captcha":
             return CustomRecognition.AnalyzeResult(
@@ -386,64 +449,73 @@ def _perform_human_swipe(
 
 
 class _HumanBrowseAction(CustomAction):
-    """Performs humanized random curved swipes during timed browse tasks with continuous guard checks."""
+    """Performs humanized curved swipes during timed browse tasks with continuous guard checks."""
 
-    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+    def __init__(
+        self, config: AppConfig, state: GuardRuntimeState, ocr_cache: _FrameOcrCache
+    ) -> None:
         super().__init__()
         self._config = config
         self._state = state
+        self._ocr_cache = ocr_cache
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = _parse_custom_param(argv.custom_action_param)
-        base_duration = float(params.get("seconds", 17))
-        # Add natural per-task variance (+0.5s ~ +3.8s) so browse durations are never identical
-        duration = base_duration + random.uniform(0.5, 3.8)
+        base_duration = float(params.get("seconds", 16))
+        # Natural per-task variance (+0.4s ~ +2.0s) so browse durations feel organic without dragging
+        duration = base_duration + random.uniform(0.4, 2.0)
         press_back = bool(params.get("press_back", True))
 
         controller = context.tasker.controller
-        width, height = controller.resolution
-        if width <= 0 or height <= 0:
-            width, height = 1080, 2400
+        # MaaFramework AdbController touch/swipe APIs operate in scaled screenshot space (e.g. 720x1608),
+        # NOT raw physical `controller.resolution` (1440x3216); using raw resolution double-scales off-screen!
+        if controller.cached_image is None:
+            controller.post_screencap().wait()
+        img = controller.cached_image
+        if img is not None and len(img.shape) >= 2:
+            height, width = int(img.shape[0]), int(img.shape[1])
+        else:
+            width, height = 720, 1600
 
-        # Brief initial reading pause after landing on a page
-        humanized_sleep(1.2, 2.6)
+        # Natural quick glance when the page opens
+        humanized_sleep(0.25, 0.55)
 
         end_time = time.monotonic() + duration
         step = 0
         while time.monotonic() < end_time:
-            controller.post_screencap().wait()
-            image = controller.cached_image
-            if image is not None:
-                reco = context.run_recognition_direct(
-                JRecognitionType.OCR, JOCR(expected=[".*"]), image
-            )
-                texts = [b.text for b in _extract_ocr_boxes(reco)]
-                verdict = evaluate_screen_texts(texts, self._config.guards)
-                if verdict.status == "fail_closed":
-                    self._state.stopped_by_guard = True
-                    self._state.guard_reason = verdict.reason
-                    if self._config.notify.macos_desktop_alert:
-                        send_macos_alert("cyber-yangmao 安全护栏已触发", verdict.reason)
-                    context.tasker.post_stop()
-                    return CustomAction.RunResult(success=True)
-                if verdict.status == "captcha":
-                    pause = _PauseForHumanAction(self._config, self._state)
-                    res = pause.run(context, argv)
-                    if not res.success or self._state.stopped_by_guard:
-                        return res
+            # Check safety guard on landing frame and every 3rd swipe for brisk natural cadence
+            if step == 0 or step % 3 == 0:
+                controller.post_screencap().wait()
+                image = controller.cached_image
+                if image is not None:
+                    texts = [b.text for b in self._ocr_cache.get_boxes(context, image)]
+                    verdict = evaluate_screen_texts(texts, self._config.guards)
+                    if verdict.status == "fail_closed":
+                        self._state.stopped_by_guard = True
+                        self._state.guard_reason = verdict.reason
+                        if self._config.notify.macos_desktop_alert:
+                            send_macos_alert("cyber-yangmao 安全护栏已触发", verdict.reason)
+                        context.tasker.post_stop()
+                        return CustomAction.RunResult(success=True)
+                    if verdict.status == "captcha":
+                        pause = _PauseForHumanAction(self._config, self._state)
+                        res = pause.run(context, argv)
+                        if not res.success or self._state.stopped_by_guard:
+                            return res
 
-            # Occasionally scroll back slightly as if reading content
+            # Non-uniform human scroll: varied amplitudes + bursty fast/slow/dwell pauses
             direction = "down" if (step > 1 and random.random() < 0.22) else "up"
             _perform_human_swipe(controller, width, height, direction=direction)
             step += 1
-            humanized_sleep(
-                max(1.8, self._config.guards.delay_min_sec),
-                max(4.2, self._config.guards.delay_max_sec + 1.2),
-            )
+            remaining = end_time - time.monotonic()
+            pause_sec = humanized_browse_pause(remaining)
+            if pause_sec <= 0.05:
+                break
+            time.sleep(pause_sec)
 
         if press_back:
             controller.post_click_key(4).wait()  # Android KEYCODE_BACK
-            humanized_sleep(self._config.guards.delay_min_sec, self._config.guards.delay_max_sec)
+            humanized_sleep(0.25, 0.5)
         return CustomAction.RunResult(success=True)
 
 
@@ -528,16 +600,22 @@ def _build_session(
     resource = Resource()
     resource.use_auto_ep()
 
+    # Shared per-frame OCR cache eliminates redundant OCR passes across guards & pickers
+    ocr_cache = _FrameOcrCache()
+
     # Register safety, smart-OCR & humanized hooks before running tasks
-    resource.register_custom_recognition("SubstringOcr", _SubstringOcrRecognition())
-    resource.register_custom_recognition("SafeTaskButton", _SafeTaskButtonRecognition())
+    resource.register_custom_recognition("CachedOcrText", _CachedOcrTextRecognition(ocr_cache))
+    resource.register_custom_recognition("SubstringOcr", _SubstringOcrRecognition(ocr_cache))
+    resource.register_custom_recognition("SafeTaskButton", _SafeTaskButtonRecognition(ocr_cache))
     resource.register_custom_recognition(
-        "FailClosedGuard", _FailClosedGuardRecognition(config, state)
+        "FailClosedGuard", _FailClosedGuardRecognition(config, state, ocr_cache)
     )
-    resource.register_custom_recognition("CaptchaGuard", _CaptchaGuardRecognition(config))
+    resource.register_custom_recognition(
+        "CaptchaGuard", _CaptchaGuardRecognition(config, ocr_cache)
+    )
     resource.register_custom_action("AbortFlow", _AbortFlowAction(config, state))
     resource.register_custom_action("PauseForHuman", _PauseForHumanAction(config, state))
-    resource.register_custom_action("HumanBrowse", _HumanBrowseAction(config, state))
+    resource.register_custom_action("HumanBrowse", _HumanBrowseAction(config, state, ocr_cache))
     resource.register_custom_action("HumanDelay", _HumanDelayAction(config))
 
     bundle_job = resource.post_bundle(config.resource_path).wait()

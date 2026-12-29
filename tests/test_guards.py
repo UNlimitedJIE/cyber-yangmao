@@ -3,6 +3,7 @@
 from cyber_yangmao.config import GuardConfig
 from cyber_yangmao.guards import (
     evaluate_screen_texts,
+    humanized_browse_pause,
     humanized_swipe_coords,
     humanized_swipe_path,
     redact_secrets,
@@ -48,11 +49,20 @@ def test_humanized_swipe_stays_in_bounds() -> None:
             assert 20 <= x2 <= 1060
             assert 0 < y1 < 2400
             assert 0 < y2 < 2400
-            assert 380 <= ms <= 720
+            assert 150 <= ms <= 450
             if direction == "up":
                 assert y1 > y2
             else:
                 assert y1 < y2
+
+
+def test_humanized_browse_pause_is_non_uniform_and_capped() -> None:
+    samples = [humanized_browse_pause(10.0) for _ in range(100)]
+    assert all(0.2 <= s <= 4.1 for s in samples)
+    # Should produce varied short bursts and longer dwells (non-metronomic)
+    assert min(samples) < 0.7
+    assert max(samples) > 2.0
+    assert humanized_browse_pause(0.5) <= 0.5
 
 
 def test_humanized_swipe_path_is_curved_and_bounded() -> None:

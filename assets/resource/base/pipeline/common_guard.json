@@ -31,24 +31,72 @@
   },
   "CommonDismissPopup": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "跳过",
-          "以后再说",
-          "暂不升级",
-          "暂不更新",
-          "我知道了",
-          "知道了",
-          "残忍拒绝",
-          "暂不开启",
-          "暂不允许"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "以后再说",
+            "暂不升级",
+            "暂不更新",
+            "我知道了",
+            "知道了",
+            "开心收下",
+            "残忍拒绝",
+            "暂不开启",
+            "暂不允许"
+          ]
+        }
       }
     },
     "action": "Click",
-    "post_delay": 1000,
+    "pre_delay": 60,
+    "post_delay": 400,
+    "rate_limit": 200,
     "max_hit": 8,
+    "next": []
+  },
+  "CommonCancelCrossApp": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["想要打开", "打开“支付宝”", "打开支付宝"],
+          "expected": ["取消", "拒绝", "不允许"]
+        }
+      }
+    },
+    "action": "Click",
+    "pre_delay": 60,
+    "post_delay": 400,
+    "rate_limit": 200,
+    "max_hit": 6,
+    "next": []
+  },
+  "CommonRecoverBack": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "历史搜索",
+            "搜索发现"
+          ]
+        }
+      }
+    },
+    "action": {
+      "type": "ClickKey",
+      "param": {
+        "key": 4
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 450,
+    "rate_limit": 200,
+    "max_hit": 3,
     "next": []
   },
   "CommonHumanDelay": {

@@ -34,9 +34,9 @@ guards:
     - "请完成验证"
     - "向右滑动"
     - "点击图中"
-  # Humanized timing (seconds) to lower account risk-control sensitivity
-  delay_min_sec: 1.2
-  delay_max_sec: 3.0
+  # Humanized timing (seconds) — brisk natural human cadence
+  delay_min_sec: 0.35
+  delay_max_sec: 0.85
   # Wait timeout (seconds) when paused for human CAPTCHA completion
   captcha_wait_timeout_sec: 120
   # Hard cap on per-flow duration (seconds) to avoid infinite loops

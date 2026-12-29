@@ -4,17 +4,21 @@
     "action": {
       "type": "StartApp",
       "param": {
-        "package": "com.eg.android.AlipayGphone"
+        "package": "com.eg.android.AlipayGphone/.AlipayLogin"
       }
     },
-    "post_delay": 4000,
+    "pre_delay": 60,
+    "post_delay": 1600,
+    "rate_limit": 200,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayDrawerSignIn",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
+      "AlipayMarketScrollDrawer",
       "AlipayOpenEarnCoins",
       "AlipayOpenSurpriseMarket",
       "AlipayOpenMineTab"
@@ -22,22 +26,28 @@
   },
   "AlipayOpenSurpriseMarket": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "惊喜市集",
-          "惊喜集市",
-          "逛市集",
-          "逛集市"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "惊喜市集",
+            "惊喜集市",
+            "逛市集",
+            "逛集市"
+          ]
+        }
       }
     },
     "action": "Click",
-    "post_delay": 4000,
+    "pre_delay": 60,
+    "post_delay": 1300,
+    "rate_limit": 200,
     "max_hit": 6,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayOpenEarnCoins",
       "AlipayDrawerSignIn",
@@ -46,13 +56,18 @@
   },
   "AlipayOpenMineTab": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": ["我的"]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": ["我的"]
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2000,
+    "pre_delay": 60,
+    "post_delay": 650,
+    "rate_limit": 200,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -64,27 +79,33 @@
   },
   "AlipayOpenEarnCoins": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "赚惊喜币",
-          "当日签到",
-          "7天签到",
-          "7关签到"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "赚惊喜币",
+            "当日签到",
+            "7天签到",
+            "7关签到"
+          ]
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2800,
+    "pre_delay": 60,
+    "post_delay": 850,
+    "rate_limit": 200,
     "max_hit": 6,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayDrawerSignIn",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
-      "AlipayMarketDone"
+      "AlipayMarketScrollDrawer"
     ]
   },
   "AlipayDrawerSignIn": {
@@ -96,7 +117,9 @@
       }
     },
     "action": "Click",
-    "post_delay": 2500,
+    "pre_delay": 60,
+    "post_delay": 650,
+    "rate_limit": 200,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -104,7 +127,7 @@
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
-      "AlipayMarketDone"
+      "AlipayMarketScrollDrawer"
     ]
   },
   "AlipayMarketClaimReward": {
@@ -114,13 +137,16 @@
         "custom_recognition": "SafeTaskButton",
         "custom_recognition_param": {
           "buttons": ["领取奖励", "立即领取", "领惊喜币", "领奖励"],
+          "require_screen_keywords": ["做任务赚惊喜币", "签到领奖励"],
           "min_btn_x": 460,
           "min_y": 850
         }
       }
     },
     "action": "Click",
-    "post_delay": 1800,
+    "pre_delay": 60,
+    "post_delay": 450,
+    "rate_limit": 200,
     "max_hit": 8,
     "next": [
       "GuardFailClosed",
@@ -128,7 +154,7 @@
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
-      "AlipayMarketDone"
+      "AlipayMarketScrollDrawer"
     ]
   },
   "AlipayMarketDoBrowseTask": {
@@ -138,6 +164,7 @@
         "custom_recognition": "SafeTaskButton",
         "custom_recognition_param": {
           "buttons": ["去浏览", "去逛逛", "去完成"],
+          "require_screen_keywords": ["做任务赚惊喜币", "签到领奖励"],
           "extra_skip_keywords": ["搜索商品", "猜商品", "下1单", "本国下1单", "下单"],
           "min_btn_x": 460,
           "min_y": 880
@@ -145,8 +172,10 @@
       }
     },
     "action": "Click",
-    "post_delay": 2800,
-    "max_hit": 5,
+    "pre_delay": 60,
+    "post_delay": 700,
+    "rate_limit": 200,
+    "max_hit": 10,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
@@ -160,20 +189,56 @@
       "param": {
         "custom_action": "HumanBrowse",
         "custom_action_param": {
-          "seconds": 17,
+          "seconds": 16,
           "press_back": true
         }
       }
     },
-    "post_delay": 2000,
+    "pre_delay": 60,
+    "post_delay": 500,
+    "rate_limit": 200,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonCancelCrossApp",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayMarketClaimReward",
+      "AlipayMarketDoBrowseTask",
+      "AlipayOpenEarnCoins",
+      "AlipayOpenSurpriseMarket",
+      "AlipayMarketScrollDrawer"
+    ]
+  },
+  "AlipayMarketScrollDrawer": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["做任务赚惊喜币", "签到领奖励"],
+          "expected": ["去浏览", "去逛逛", "去看看", "去完成"]
+        }
+      }
+    },
+    "action": {
+      "type": "Swipe",
+      "param": {
+        "begin": [360, 1340, 40, 40],
+        "end": [350, 860, 40, 40],
+        "duration": 250
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
+    "max_hit": 3,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
-      "AlipayOpenEarnCoins",
-      "AlipayOpenSurpriseMarket",
+      "AlipayMarketScrollDrawer",
       "AlipayMarketDone"
     ]
   },
@@ -184,8 +249,8 @@
       "param": {
         "custom_action": "HumanDelay",
         "custom_action_param": {
-          "min_sec": 0.8,
-          "max_sec": 1.5
+          "min_sec": 0.2,
+          "max_sec": 0.5
         }
       }
     },
