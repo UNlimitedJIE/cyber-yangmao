@@ -47,10 +47,10 @@
 
 ## 🚀 快速上手（macOS / Linux / Windows）
 
-### 1. 安装依赖与 ADB
+### 1. 安装依赖、ADB 与实时投屏（scrcpy）
 ```bash
-# macOS 安装 ADB（安卓调试桥）
-brew install android-platform-tools
+# macOS 安装 ADB 与实时投屏工具 scrcpy
+brew install android-platform-tools scrcpy
 
 # 克隆并安装本项目（建议 Python 3.10 ~ 3.12）
 git clone https://github.com/UNlimitedJIE/cyber-yangmao.git
@@ -78,17 +78,20 @@ adb connect <手机IP>:<调试端口>
 adb devices
 ```
 
+> **一加 / OPPO / 真我（ColorOS）机型提示**：在「开发者选项」里除了打开 **USB 调试**，还需要开启底部的 **「禁止权限监控」**，否则系统会拦截 ADB 模拟点击。
+>
 > **强烈建议搭档**：在手机上安装开源的 [**GKD**](https://github.com/gkd-kit/gkd) 并订阅主流去广告/关弹窗规则，可替脚本挡掉 80% 的突发开屏广告与活动浮窗。
 
-### 4. 运行与调试
+### 4. 运行、实时投屏与调试
 ```bash
-cym list                        # 查看全部任务列表
-cym inspect                     # 实时内存截屏 + 离线 OCR 透视（适配新页面/改版神器！）
-cym sync-upstream               # 拉取/更新上游开源静默签到仓库
-cym run android taobao_coin     # 单独测试淘宝淘金币
-cym run android alipay_market   # 单独测试支付宝惊喜集市
-cym run silent                  # 运行后台静默签到并推送战报
-cym run all                     # 一键运行全部任务
+cym list                                 # 查看全部任务列表
+cym mirror                               # 打开 scrcpy 电脑实时投屏窗口（可随时手动接管）
+cym inspect                              # 实时内存截屏 + 离线 OCR 透视（适配新页面/改版神器！）
+cym sync-upstream                        # 拉取/更新上游开源静默签到仓库
+cym run android taobao_coin --mirror     # 边投屏边跑淘宝淘金币（拟人贝塞尔弧度滑动）
+cym run android alipay_market --mirror   # 边投屏边跑支付宝惊喜市集（行级防下单过滤）
+cym run silent                           # 运行后台静默签到并推送战报
+cym run all                              # 一键运行全部任务
 ```
 
 ---

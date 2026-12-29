@@ -7,11 +7,16 @@
         "package": "com.taobao.taobao"
       }
     },
-    "post_delay": 4500,
+    "post_delay": 4000,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimReward",
+      "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinClaimTopBonus",
+      "TaobaoCoinSignIn",
+      "TaobaoCoinOpenTaskDrawer",
       "TaobaoOpenCoinEntry",
       "TaobaoOpenMineTab"
     ]
@@ -35,13 +40,39 @@
   },
   "TaobaoOpenCoinEntry": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": ["领淘金币", "淘金币"]
+        "custom_recognition": "SubstringOcr",
+        "custom_recognition_param": {
+          "expected": ["领淘金币", "淘金币"],
+          "y_offset": -26,
+          "min_y": 150,
+          "max_y": 900
+        }
       }
     },
     "action": "Click",
     "post_delay": 3500,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimTopBonus",
+      "TaobaoCoinSignIn",
+      "TaobaoCoinOpenTaskDrawer"
+    ]
+  },
+  "TaobaoCoinClaimTopBonus": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["立即领取"],
+        "roi": [450, 140, 270, 140]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -56,18 +87,17 @@
       "type": "OCR",
       "param": {
         "expected": [
+          "签到领金币",
           "今日签到",
           "立即签到",
           "点击签到",
-          "签到领",
-          "领今日金币",
-          "直接领"
+          "领今日金币"
         ]
       }
     },
     "action": "Click",
-    "post_delay": 2200,
-    "max_hit": 3,
+    "post_delay": 2600,
+    "max_hit": 2,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
@@ -80,15 +110,14 @@
       "type": "OCR",
       "param": {
         "expected": [
-          "赚金币",
           "赚更多金币",
-          "做任务赚",
-          "更多任务"
+          "赚金币",
+          "做任务赚"
         ]
       }
     },
     "action": "Click",
-    "post_delay": 2200,
+    "post_delay": 2400,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -101,13 +130,14 @@
   },
   "TaobaoCoinClaimReward": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "领取奖励",
-          "立即领取",
-          "领金币"
-        ]
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["领取奖励", "立即领取", "领金币"],
+          "min_btn_x": 460,
+          "min_y": 480
+        }
       }
     },
     "action": "Click",
@@ -124,19 +154,20 @@
   },
   "TaobaoCoinDoBrowseTask": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "去逛逛",
-          "去浏览",
-          "去看看",
-          "去完成"
-        ]
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["去完成", "去浏览", "去看看", "去逛逛"],
+          "extra_skip_keywords": ["支付宝", "蚂蚁庄园", "蚂蚁森林", "农场", "搜一搜"],
+          "min_btn_x": 460,
+          "min_y": 500
+        }
       }
     },
     "action": "Click",
     "post_delay": 2500,
-    "max_hit": 10,
+    "max_hit": 5,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
@@ -150,12 +181,12 @@
       "param": {
         "custom_action": "HumanBrowse",
         "custom_action_param": {
-          "seconds": 18,
+          "seconds": 17,
           "press_back": true
         }
       }
     },
-    "post_delay": 1500,
+    "post_delay": 1800,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",

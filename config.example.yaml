@@ -13,16 +13,18 @@ guards:
   fail_closed_keywords:
     - "立即支付"
     - "确认付款"
+    - "确认支付"
     - "免密支付"
     - "确认下单"
     - "提交订单"
+    - "确认订单"
+    - "付款方式"
+    - "输入支付密码"
     - "开通花呗"
     - "立即借款"
     - "确认授权"
     - "实名认证"
     - "绑定银行卡"
-    - "充值"
-    - "购买"
   # Human-in-the-loop: NEVER attempt to solve/bypass CAPTCHA; pause & notify user
   captcha_keywords:
     - "滑动验证"

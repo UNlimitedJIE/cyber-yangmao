@@ -4,6 +4,7 @@ from cyber_yangmao.config import GuardConfig
 from cyber_yangmao.guards import (
     evaluate_screen_texts,
     humanized_swipe_coords,
+    humanized_swipe_path,
     redact_secrets,
 )
 
@@ -52,6 +53,17 @@ def test_humanized_swipe_stays_in_bounds() -> None:
                 assert y1 > y2
             else:
                 assert y1 < y2
+
+
+def test_humanized_swipe_path_is_curved_and_bounded() -> None:
+    path = humanized_swipe_path(1080, 2400, direction="up", steps=10)
+    assert len(path) == 11
+    assert path[0][2] == 0.0
+    assert path[0][1] > path[-1][1]
+    for x, y, dt in path:
+        assert 10 <= x <= 1070
+        assert 10 <= y <= 2390
+        assert dt >= 0.0
 
 
 def test_redact_secrets_masks_sensitive_tokens() -> None:

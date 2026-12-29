@@ -5,12 +5,14 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from maa.resource import Resource
 from rich.console import Console
+from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.table import Table
 
@@ -58,7 +60,7 @@ def _finalize_report(
     reminders = get_financial_reminders(config) if include_reminders else []
     report = DailyReport(outcomes=outcomes, reminders=reminders)
     md = report.render_markdown()
-    console.print(Panel(md, title="每日战报", border_style="green"))
+    console.print(Panel(Markdown(md), title="每日战报", border_style="green"))
 
     if not send_notify:
         return
@@ -310,16 +312,63 @@ def sync_upstream(
         console.print(f"{mark} {spec.upstream_id} ({spec.name}): {msg}")
 
 
+def _start_scrcpy_mirror(serial: str = "") -> subprocess.Popen | None:
+    scrcpy_bin = shutil.which("scrcpy")
+    if not scrcpy_bin:
+        console.print("[yellow]提示: 未安装 scrcpy，无法自动弹出投屏窗口（可运行 `brew install scrcpy`）。[/yellow]")
+        return None
+    cmd = [
+        scrcpy_bin,
+        "--window-title=cyber-yangmao 实时画面（可随时手动接管）",
+        "--max-fps=30",
+        "--stay-awake",
+    ]
+    if serial:
+        cmd.extend(["-s", serial])
+    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+@app.command()
+def mirror(
+    config_file: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+) -> None:
+    """使用 scrcpy 在电脑桌面弹出安卓实时投屏窗口（可亲眼观看每步操作并随时手动接管）。"""
+    cfg = _load(config_file)
+    scrcpy_bin = shutil.which("scrcpy")
+    if not scrcpy_bin:
+        console.print("[red]✗ 未安装 scrcpy，请先运行 `brew install scrcpy`[/red]")
+        raise typer.Exit(1)
+    serial = cfg.adb_address
+    cmd = [
+        scrcpy_bin,
+        "--window-title=cyber-yangmao 实时画面（可随时手动接管）",
+        "--max-fps=30",
+        "--stay-awake",
+    ]
+    if serial:
+        cmd.extend(["-s", serial])
+    console.print("[green]✓ 正在打开安卓实时投屏窗口...[/green]（关闭窗口即可退出）")
+    subprocess.run(cmd, check=False)
+
+
 @run_app.command("android")
 def run_android(
     flows: Annotated[list[str] | None, typer.Argument(help="指定流程名（如 taobao_coin alipay_market），留空跑全部已启用流程")] = None,
+    mirror_screen: Annotated[bool, typer.Option("--mirror", "-m", help="运行时自动弹出 scrcpy 实时投屏窗口")] = False,
     no_notify: Annotated[bool, typer.Option("--no-notify", help="本次不发送通知推送")] = False,
     config_file: Annotated[Path | None, typer.Option("--config", "-c")] = None,
 ) -> None:
     """运行离线 MaaFramework 安卓真机日常流程。"""
     cfg = _load(config_file)
-    outcomes = run_android_flows(cfg, selected_flows=flows)
-    _finalize_report(cfg, outcomes, send_notify=not no_notify, include_reminders=False)
+    mirror_proc = _start_scrcpy_mirror(cfg.adb_address) if mirror_screen else None
+    try:
+        outcomes = run_android_flows(
+            cfg, selected_flows=flows, on_step=lambda msg: console.print(f"[dim]{msg}[/dim]")
+        )
+        _finalize_report(cfg, outcomes, send_notify=not no_notify, include_reminders=False)
+    finally:
+        if mirror_proc is not None and mirror_proc.poll() is None:
+            mirror_proc.terminate()
 
 
 @run_app.command("silent")

@@ -87,6 +87,51 @@ def humanized_swipe_coords(
     return x1, y1, x2, y2, duration_ms
 
 
+def humanized_swipe_path(
+    width: int,
+    height: int,
+    direction: str = "up",
+    steps: int | None = None,
+) -> list[tuple[int, int, float]]:
+    """Generate a thumb-like quadratic Bezier touch path with ease-in-out timing.
+
+    Returns a list of (x, y, step_delay_sec) waypoints suitable for touch_down/move/up.
+    """
+    x1, y1, x2, y2, total_ms = humanized_swipe_coords(width, height, direction=direction)
+    n_steps = steps if steps is not None else random.randint(9, 14)
+    n_steps = max(4, n_steps)
+
+    # Subtle thumb arc offset perpendicular to vertical movement
+    arc_offset = int(width * random.uniform(-0.08, 0.08))
+    cx = max(20, min(width - 20, (x1 + x2) // 2 + arc_offset))
+    cy = max(20, min(height - 20, (y1 + y2) // 2 + int(height * random.uniform(-0.04, 0.04))))
+
+    total_sec = total_ms / 1000.0
+    points: list[tuple[int, int, float]] = []
+    prev_eased = 0.0
+
+    for idx in range(n_steps + 1):
+        u = idx / n_steps
+        # Smoothstep ease-in-out: 3u^2 - 2u^3 (slower finger landing/liftoff, faster mid-swipe)
+        t = u * u * (3.0 - 2.0 * u)
+        inv = 1.0 - t
+        bx = inv * inv * x1 + 2.0 * inv * t * cx + t * t * x2
+        by = inv * inv * y1 + 2.0 * inv * t * cy + t * t * y2
+
+        # Tiny natural finger micro-tremor on intermediate points
+        if 0 < idx < n_steps:
+            bx += random.uniform(-3.0, 3.0)
+            by += random.uniform(-3.0, 3.0)
+
+        px = max(10, min(width - 10, int(round(bx))))
+        py = max(10, min(height - 10, int(round(by))))
+        delta_t = max(0.012, (t - prev_eased) * total_sec) if idx > 0 else 0.0
+        prev_eased = t
+        points.append((px, py, delta_t))
+
+    return points
+
+
 _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Cookie / Token assignment", re.compile(r"(?i)(cookie|token|authorization|pt_key|pt_pin|wps_sid)\s*[:=]\s*['\"]?[A-Za-z0-9._\-%;=/+]{12,}")),
     ("API Key", re.compile(r"\b(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{20,})\b")),

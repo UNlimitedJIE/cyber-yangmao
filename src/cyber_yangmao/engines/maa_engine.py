@@ -12,18 +12,21 @@ Zero wheel-reinvention:
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import time
 import zipfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import httpx
-from maa.context import Context
+from maa.context import Context, ContextEventSink
 from maa.controller import AdbController
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
+from maa.event_sink import NotificationType
 from maa.pipeline import JOCR, JRecognitionType
 from maa.resource import Resource
 from maa.tasker import Tasker
@@ -35,6 +38,7 @@ from cyber_yangmao.guards import (
     evaluate_screen_texts,
     humanized_sleep,
     humanized_swipe_coords,
+    humanized_swipe_path,
 )
 from cyber_yangmao.notify import TaskOutcome, send_macos_alert
 
@@ -106,9 +110,15 @@ def fetch_official_ocr_models(ocr_dir: Path, url: str = OFFICIAL_PPOCR_V5_ZH_URL
 
 
 def _extract_ocr_boxes(reco_detail: Any) -> list[OcrTextBox]:
-    """Convert MaaFramework RecognitionDetail into normalized OcrTextBox entries."""
+    """Convert MaaFramework RecognitionDetail (or TaskDetail wrapper) into OcrTextBox entries."""
     if reco_detail is None:
         return []
+    # `tasker.post_recognition().wait().get()` returns TaskDetail(nodes=[NodeDetail(recognition=...)])
+    if hasattr(reco_detail, "nodes") and getattr(reco_detail, "nodes", None):
+        first_node = reco_detail.nodes[0]
+        reco_detail = getattr(first_node, "recognition", None)
+        if reco_detail is None:
+            return []
     boxes: list[OcrTextBox] = []
     for item in getattr(reco_detail, "all_results", None) or []:
         text = str(getattr(item, "text", "") or "").strip()
@@ -137,6 +147,116 @@ def _parse_custom_param(raw: Any) -> dict[str, Any]:
     return {}
 
 
+class _SubstringOcrRecognition(CustomRecognition):
+    """Finds a substring inside a merged horizontal OCR line and returns its sub-box."""
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        params = _parse_custom_param(argv.custom_recognition_param)
+        expected = params.get("expected", [])
+        if isinstance(expected, str):
+            expected = [expected]
+        y_offset = int(params.get("y_offset", 0))
+        min_y = int(params.get("min_y", 0))
+        max_y = int(params.get("max_y", 99999))
+
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
+        )
+        boxes = _extract_ocr_boxes(reco)
+        for target in expected:
+            for b in boxes:
+                idx = b.text.find(target)
+                if idx == -1:
+                    continue
+                x, y, w, h = b.box
+                if y < min_y or y > max_y:
+                    continue
+                total_len = max(1, len(b.text))
+                sub_x = x + int(w * (idx / total_len))
+                sub_w = max(24, int(w * (len(target) / total_len)))
+                sub_y = max(10, y + y_offset)
+                return CustomRecognition.AnalyzeResult(
+                    box=(sub_x, sub_y, sub_w, max(24, h)),
+                    detail={"matched": target, "full_text": b.text},
+                )
+        return None
+
+
+class _SafeTaskButtonRecognition(CustomRecognition):
+    """Pairs right-side task buttons with same-row left-side descriptions and filters unsafe rows."""
+
+    DEFAULT_SKIP_ROW = (
+        "下单",
+        "下1单",
+        "下2单",
+        "购买",
+        "充值",
+        "立即支付",
+        "确认支付",
+        "去支付",
+        "免密支付",
+        "付款",
+        "借款",
+        "借用",
+        "花呗",
+        "开通",
+        "实名",
+        "绑卡",
+        "邀请",
+        "好友",
+        "助力",
+        "拼团",
+        "小游戏",
+        "玩游戏",
+        "点外卖",
+        "买菜",
+        "淘宝秒杀",
+    )
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        params = _parse_custom_param(argv.custom_recognition_param)
+        button_texts = list(params.get("buttons", ["去完成", "去浏览", "去逛逛", "逛一逛", "去看看"]))
+        skip_row = tuple(params.get("skip_row_keywords", self.DEFAULT_SKIP_ROW))
+        extra_skip = tuple(params.get("extra_skip_keywords", ()))
+        all_skip = skip_row + extra_skip
+        min_btn_x = int(params.get("min_btn_x", 460))
+        min_y = int(params.get("min_y", 450))
+        row_tol = int(params.get("row_tolerance", 85))
+
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
+        )
+        boxes = _extract_ocr_boxes(reco)
+        candidates: list[OcrTextBox] = []
+        for b in boxes:
+            if b.box[0] < min_btn_x or b.box[1] < min_y:
+                continue
+            if any(bt in b.text for bt in button_texts):
+                candidates.append(b)
+        candidates.sort(key=lambda b: b.box[1])
+
+        for btn in candidates:
+            btn_cy = btn.box[1] + btn.box[3] // 2
+            row_texts = [
+                other.text
+                for other in boxes
+                if other.box[0] < min_btn_x
+                and abs((other.box[1] + other.box[3] // 2) - btn_cy) <= row_tol
+            ]
+            row_summary = " ".join(row_texts)
+            if any(bad in row_summary for bad in all_skip):
+                continue
+            return CustomRecognition.AnalyzeResult(
+                box=btn.box,
+                detail={"button": btn.text, "row": row_summary},
+            )
+        return None
+
+
 class _FailClosedGuardRecognition(CustomRecognition):
     """Triggers whenever screen OCR contains high-risk payment/checkout/auth keywords."""
 
@@ -148,7 +268,9 @@ class _FailClosedGuardRecognition(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | None:
-        reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), argv.image)
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
+        )
         texts = [b.text for b in _extract_ocr_boxes(reco)]
         verdict = evaluate_screen_texts(texts, self._config.guards)
         if verdict.status == "fail_closed":
@@ -171,7 +293,9 @@ class _CaptchaGuardRecognition(CustomRecognition):
     def analyze(
         self, context: Context, argv: CustomRecognition.AnalyzeArg
     ) -> CustomRecognition.AnalyzeResult | None:
-        reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), argv.image)
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR, JOCR(expected=[".*"]), argv.image
+        )
         texts = [b.text for b in _extract_ocr_boxes(reco)]
         verdict = evaluate_screen_texts(texts, self._config.guards)
         if verdict.status == "captcha":
@@ -221,7 +345,9 @@ class _PauseForHumanAction(CustomAction):
             image = controller.cached_image
             if image is None:
                 continue
-            reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), image)
+            reco = context.run_recognition_direct(
+                JRecognitionType.OCR, JOCR(expected=[".*"]), image
+            )
             texts = [b.text for b in _extract_ocr_boxes(reco)]
             verdict = evaluate_screen_texts(texts, self._config.guards)
             if verdict.status == "fail_closed":
@@ -238,8 +364,29 @@ class _PauseForHumanAction(CustomAction):
         return CustomAction.RunResult(success=False)
 
 
+def _perform_human_swipe(
+    controller: AdbController, width: int, height: int, direction: str = "up"
+) -> None:
+    """Execute a curved, variable-velocity thumb swipe (falls back to post_swipe if needed)."""
+    path = humanized_swipe_path(width, height, direction=direction)
+    try:
+        x0, y0, _ = path[0]
+        down_job = controller.post_touch_down(x0, y0).wait()
+        if not down_job.succeeded:
+            raise RuntimeError("touch_down unsupported")
+        for x, y, delay in path[1:]:
+            if delay > 0:
+                time.sleep(delay)
+            controller.post_touch_move(x, y).wait()
+        time.sleep(random.uniform(0.03, 0.08))
+        controller.post_touch_up().wait()
+    except Exception:
+        x1, y1, x2, y2, swipe_ms = humanized_swipe_coords(width, height, direction=direction)
+        controller.post_swipe(x1, y1, x2, y2, swipe_ms).wait()
+
+
 class _HumanBrowseAction(CustomAction):
-    """Performs humanized random swipes during timed browse tasks with continuous guard checks."""
+    """Performs humanized random curved swipes during timed browse tasks with continuous guard checks."""
 
     def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
         super().__init__()
@@ -248,7 +395,9 @@ class _HumanBrowseAction(CustomAction):
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
         params = _parse_custom_param(argv.custom_action_param)
-        duration = float(params.get("seconds", 17))
+        base_duration = float(params.get("seconds", 17))
+        # Add natural per-task variance (+0.5s ~ +3.8s) so browse durations are never identical
+        duration = base_duration + random.uniform(0.5, 3.8)
         press_back = bool(params.get("press_back", True))
 
         controller = context.tasker.controller
@@ -256,13 +405,18 @@ class _HumanBrowseAction(CustomAction):
         if width <= 0 or height <= 0:
             width, height = 1080, 2400
 
+        # Brief initial reading pause after landing on a page
+        humanized_sleep(1.2, 2.6)
+
         end_time = time.monotonic() + duration
         step = 0
         while time.monotonic() < end_time:
             controller.post_screencap().wait()
             image = controller.cached_image
             if image is not None:
-                reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), image)
+                reco = context.run_recognition_direct(
+                JRecognitionType.OCR, JOCR(expected=[".*"]), image
+            )
                 texts = [b.text for b in _extract_ocr_boxes(reco)]
                 verdict = evaluate_screen_texts(texts, self._config.guards)
                 if verdict.status == "fail_closed":
@@ -278,13 +432,13 @@ class _HumanBrowseAction(CustomAction):
                     if not res.success or self._state.stopped_by_guard:
                         return res
 
-            direction = "down" if (step > 0 and step % 4 == 0) else "up"
-            x1, y1, x2, y2, swipe_ms = humanized_swipe_coords(width, height, direction=direction)
-            controller.post_swipe(x1, y1, x2, y2, swipe_ms).wait()
+            # Occasionally scroll back slightly as if reading content
+            direction = "down" if (step > 1 and random.random() < 0.22) else "up"
+            _perform_human_swipe(controller, width, height, direction=direction)
             step += 1
             humanized_sleep(
-                max(1.5, self._config.guards.delay_min_sec),
-                max(3.2, self._config.guards.delay_max_sec),
+                max(1.8, self._config.guards.delay_min_sec),
+                max(4.2, self._config.guards.delay_max_sec + 1.2),
             )
 
         if press_back:
@@ -329,8 +483,30 @@ def find_target_device(config: AppConfig) -> AdbDevice:
     return devices[0]
 
 
+class _LiveStepSink(ContextEventSink):
+    """Streams real-time node execution progress to a user-provided callback."""
+
+    def __init__(self, on_step: Callable[[str], None]) -> None:
+        super().__init__()
+        self._on_step = on_step
+
+    def on_node_pipeline_node(
+        self,
+        context: Context,
+        noti_type: NotificationType,
+        detail: ContextEventSink.NodePipelineNodeDetail,
+    ) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        if noti_type == NotificationType.Starting:
+            self._on_step(f"[{ts}] → 执行节点: {detail.name}")
+        elif noti_type == NotificationType.Succeeded:
+            self._on_step(f"[{ts}] ✓ 节点完成: {detail.name}")
+
+
 def _build_session(
-    config: AppConfig, state: GuardRuntimeState
+    config: AppConfig,
+    state: GuardRuntimeState,
+    on_step: Callable[[str], None] | None = None,
 ) -> tuple[AdbDevice, AdbController, Resource, Tasker]:
     if not has_ocr_models(config.ocr_model_dir):
         raise RuntimeError(
@@ -352,7 +528,9 @@ def _build_session(
     resource = Resource()
     resource.use_auto_ep()
 
-    # Register safety & humanized hooks before running tasks
+    # Register safety, smart-OCR & humanized hooks before running tasks
+    resource.register_custom_recognition("SubstringOcr", _SubstringOcrRecognition())
+    resource.register_custom_recognition("SafeTaskButton", _SafeTaskButtonRecognition())
     resource.register_custom_recognition(
         "FailClosedGuard", _FailClosedGuardRecognition(config, state)
     )
@@ -373,6 +551,8 @@ def _build_session(
     tasker = Tasker()
     if not tasker.bind(resource, controller):
         raise RuntimeError("MaaFramework Tasker 绑定 Resource/Controller 失败。")
+    if on_step is not None:
+        tasker.add_context_sink(_LiveStepSink(on_step))
 
     return device, controller, resource, tasker
 
@@ -397,9 +577,11 @@ def inspect_screen(config: AppConfig) -> ScreenInspectResult:
     if image is None:
         raise RuntimeError("截屏失败（当前界面可能开启了禁止截屏保护，例如银行/支付密码页）。")
 
-    reco_job = tasker.post_recognition(JRecognitionType.OCR, JOCR(), image).wait()
+    reco_job = tasker.post_recognition(JRecognitionType.OCR, JOCR(expected=[".*"]), image).wait()
     detail = reco_job.get()
     boxes = _extract_ocr_boxes(detail)
+    # Sort top-to-bottom, left-to-right for human-friendly reading
+    boxes.sort(key=lambda b: (b.box[1], b.box[0]))
     verdict = evaluate_screen_texts([b.text for b in boxes], config.guards)
     return ScreenInspectResult(
         device_name=device.name,
@@ -411,7 +593,9 @@ def inspect_screen(config: AppConfig) -> ScreenInspectResult:
 
 
 def run_android_flows(
-    config: AppConfig, selected_flows: list[str] | None = None
+    config: AppConfig,
+    selected_flows: list[str] | None = None,
+    on_step: Callable[[str], None] | None = None,
 ) -> list[TaskOutcome]:
     """Execute enabled (or selected) offline MaaFramework life-app flows."""
     targets: list[AndroidFlowConfig] = []
@@ -427,7 +611,7 @@ def run_android_flows(
 
     state = GuardRuntimeState()
     try:
-        _device, _controller, _resource, tasker = _build_session(config, state)
+        _device, _controller, _resource, tasker = _build_session(config, state, on_step=on_step)
     except Exception as exc:
         return [
             TaskOutcome(
