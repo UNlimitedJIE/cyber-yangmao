@@ -1,0 +1,510 @@
+"""Offline Android automation engine built directly on MaaFramework 6.x.
+
+Zero wheel-reinvention:
+- Device discovery, ADB input/screencap, offline PP-OCRv5, and state-machine pipelines
+  are handled natively by `maafw` (https://github.com/MaaXYZ/MaaFramework).
+- This module adds only:
+  1. Primary-phone safety hooks (FailClosedGuard, CaptchaGuard, HumanBrowse).
+  2. Official MaaCommonAssets PP-OCRv5 model downloader.
+  3. Live in-memory `inspect_screen` helper for fast rule tuning without leaving images on disk.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import time
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+from maa.context import Context
+from maa.controller import AdbController
+from maa.custom_action import CustomAction
+from maa.custom_recognition import CustomRecognition
+from maa.pipeline import JOCR, JRecognitionType
+from maa.resource import Resource
+from maa.tasker import Tasker
+from maa.toolkit import AdbDevice, Toolkit
+
+from cyber_yangmao.config import AndroidFlowConfig, AppConfig
+from cyber_yangmao.guards import (
+    GuardVerdict,
+    evaluate_screen_texts,
+    humanized_sleep,
+    humanized_swipe_coords,
+)
+from cyber_yangmao.notify import TaskOutcome, send_macos_alert
+
+OFFICIAL_PPOCR_V5_ZH_URL = (
+    "https://download.maafw.xyz/MaaCommonAssets/OCR/ppocr_v5/ppocr_v5-zh_cn.zip"
+)
+REQUIRED_OCR_FILES = ("det.onnx", "rec.onnx", "keys.txt")
+
+
+@dataclass
+class GuardRuntimeState:
+    """Shared per-run safety state updated by MaaFramework custom hooks."""
+
+    stopped_by_guard: bool = False
+    guard_reason: str = ""
+    captcha_pauses: int = 0
+
+
+@dataclass
+class OcrTextBox:
+    text: str
+    score: float
+    box: tuple[int, int, int, int]
+
+
+@dataclass
+class ScreenInspectResult:
+    device_name: str
+    device_address: str
+    resolution: tuple[int, int]
+    boxes: list[OcrTextBox] = field(default_factory=list)
+    verdict: GuardVerdict = field(default_factory=lambda: GuardVerdict(status="safe"))
+
+
+def has_ocr_models(ocr_dir: Path) -> bool:
+    """Return True if all required PP-OCR ONNX files exist in ocr_dir."""
+    return all((ocr_dir / fname).is_file() for fname in REQUIRED_OCR_FILES)
+
+
+def fetch_official_ocr_models(ocr_dir: Path, url: str = OFFICIAL_PPOCR_V5_ZH_URL) -> Path:
+    """Download official MaaCommonAssets PP-OCRv5 zh_cn ONNX models into ocr_dir."""
+    ocr_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = ocr_dir / "_ppocr_v5_zh_cn.zip"
+
+    with httpx.stream("GET", url, follow_redirects=True, timeout=120.0) as resp:
+        resp.raise_for_status()
+        with zip_path.open("wb") as fh:
+            for chunk in resp.iter_bytes(chunk_size=65536):
+                fh.write(chunk)
+
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for member in zf.infolist():
+                if member.is_dir():
+                    continue
+                filename = Path(member.filename).name
+                if filename in REQUIRED_OCR_FILES:
+                    target = ocr_dir / filename
+                    with zf.open(member) as src, target.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+    finally:
+        if zip_path.exists():
+            zip_path.unlink()
+
+    if not has_ocr_models(ocr_dir):
+        missing = [f for f in REQUIRED_OCR_FILES if not (ocr_dir / f).is_file()]
+        raise RuntimeError(f"OCR 模型解压不完整，缺少文件: {missing}")
+    return ocr_dir
+
+
+def _extract_ocr_boxes(reco_detail: Any) -> list[OcrTextBox]:
+    """Convert MaaFramework RecognitionDetail into normalized OcrTextBox entries."""
+    if reco_detail is None:
+        return []
+    boxes: list[OcrTextBox] = []
+    for item in getattr(reco_detail, "all_results", None) or []:
+        text = str(getattr(item, "text", "") or "").strip()
+        if not text:
+            continue
+        score = float(getattr(item, "score", 0.0) or 0.0)
+        raw_box = getattr(item, "box", (0, 0, 0, 0))
+        if hasattr(raw_box, "x"):
+            rect = (int(raw_box.x), int(raw_box.y), int(raw_box.w), int(raw_box.h))
+        else:
+            rect = tuple(int(v) for v in raw_box[:4])  # type: ignore[assignment]
+        boxes.append(OcrTextBox(text=text, score=score, box=rect))  # type: ignore[arg-type]
+    return boxes
+
+
+def _parse_custom_param(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+class _FailClosedGuardRecognition(CustomRecognition):
+    """Triggers whenever screen OCR contains high-risk payment/checkout/auth keywords."""
+
+    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+        super().__init__()
+        self._config = config
+        self._state = state
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), argv.image)
+        texts = [b.text for b in _extract_ocr_boxes(reco)]
+        verdict = evaluate_screen_texts(texts, self._config.guards)
+        if verdict.status == "fail_closed":
+            self._state.stopped_by_guard = True
+            self._state.guard_reason = verdict.reason
+            return CustomRecognition.AnalyzeResult(
+                box=(0, 0, 1, 1),
+                detail={"keyword": verdict.matched_keyword, "reason": verdict.reason},
+            )
+        return None
+
+
+class _CaptchaGuardRecognition(CustomRecognition):
+    """Triggers when screen OCR shows a CAPTCHA/slider challenge (human handoff only)."""
+
+    def __init__(self, config: AppConfig) -> None:
+        super().__init__()
+        self._config = config
+
+    def analyze(
+        self, context: Context, argv: CustomRecognition.AnalyzeArg
+    ) -> CustomRecognition.AnalyzeResult | None:
+        reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), argv.image)
+        texts = [b.text for b in _extract_ocr_boxes(reco)]
+        verdict = evaluate_screen_texts(texts, self._config.guards)
+        if verdict.status == "captcha":
+            return CustomRecognition.AnalyzeResult(
+                box=(0, 0, 1, 1),
+                detail={"keyword": verdict.matched_keyword, "reason": verdict.reason},
+            )
+        return None
+
+
+class _AbortFlowAction(CustomAction):
+    """Stops the current MaaFramework task cleanly on fail-closed triggers."""
+
+    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+        super().__init__()
+        self._config = config
+        self._state = state
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        reason = self._state.guard_reason or "检测到高危界面，已熔断中止。"
+        if self._config.notify.macos_desktop_alert:
+            send_macos_alert("cyber-yangmao 安全护栏已触发", reason)
+        context.tasker.post_stop()
+        return CustomAction.RunResult(success=True)
+
+
+class _PauseForHumanAction(CustomAction):
+    """Pauses automation until the user manually finishes CAPTCHA verification."""
+
+    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+        super().__init__()
+        self._config = config
+        self._state = state
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        self._state.captcha_pauses += 1
+        timeout = self._config.guards.captcha_wait_timeout_sec
+        msg = f"检测到人机验证，请在手机上手动完成（等待上限 {timeout} 秒，绝不自动绕过）。"
+        if self._config.notify.macos_desktop_alert:
+            send_macos_alert("cyber-yangmao 需要人工验证", msg)
+
+        deadline = time.monotonic() + timeout
+        controller = context.tasker.controller
+        while time.monotonic() < deadline:
+            time.sleep(3.0)
+            controller.post_screencap().wait()
+            image = controller.cached_image
+            if image is None:
+                continue
+            reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), image)
+            texts = [b.text for b in _extract_ocr_boxes(reco)]
+            verdict = evaluate_screen_texts(texts, self._config.guards)
+            if verdict.status == "fail_closed":
+                self._state.stopped_by_guard = True
+                self._state.guard_reason = verdict.reason
+                context.tasker.post_stop()
+                return CustomAction.RunResult(success=True)
+            if verdict.status == "safe":
+                return CustomAction.RunResult(success=True)
+
+        self._state.stopped_by_guard = True
+        self._state.guard_reason = f"等待人工完成验证码超时（{timeout}s），已安全中止。"
+        context.tasker.post_stop()
+        return CustomAction.RunResult(success=False)
+
+
+class _HumanBrowseAction(CustomAction):
+    """Performs humanized random swipes during timed browse tasks with continuous guard checks."""
+
+    def __init__(self, config: AppConfig, state: GuardRuntimeState) -> None:
+        super().__init__()
+        self._config = config
+        self._state = state
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        params = _parse_custom_param(argv.custom_action_param)
+        duration = float(params.get("seconds", 17))
+        press_back = bool(params.get("press_back", True))
+
+        controller = context.tasker.controller
+        width, height = controller.resolution
+        if width <= 0 or height <= 0:
+            width, height = 1080, 2400
+
+        end_time = time.monotonic() + duration
+        step = 0
+        while time.monotonic() < end_time:
+            controller.post_screencap().wait()
+            image = controller.cached_image
+            if image is not None:
+                reco = context.run_recognition_direct(JRecognitionType.OCR, JOCR(), image)
+                texts = [b.text for b in _extract_ocr_boxes(reco)]
+                verdict = evaluate_screen_texts(texts, self._config.guards)
+                if verdict.status == "fail_closed":
+                    self._state.stopped_by_guard = True
+                    self._state.guard_reason = verdict.reason
+                    if self._config.notify.macos_desktop_alert:
+                        send_macos_alert("cyber-yangmao 安全护栏已触发", verdict.reason)
+                    context.tasker.post_stop()
+                    return CustomAction.RunResult(success=True)
+                if verdict.status == "captcha":
+                    pause = _PauseForHumanAction(self._config, self._state)
+                    res = pause.run(context, argv)
+                    if not res.success or self._state.stopped_by_guard:
+                        return res
+
+            direction = "down" if (step > 0 and step % 4 == 0) else "up"
+            x1, y1, x2, y2, swipe_ms = humanized_swipe_coords(width, height, direction=direction)
+            controller.post_swipe(x1, y1, x2, y2, swipe_ms).wait()
+            step += 1
+            humanized_sleep(
+                max(1.5, self._config.guards.delay_min_sec),
+                max(3.2, self._config.guards.delay_max_sec),
+            )
+
+        if press_back:
+            controller.post_click_key(4).wait()  # Android KEYCODE_BACK
+            humanized_sleep(self._config.guards.delay_min_sec, self._config.guards.delay_max_sec)
+        return CustomAction.RunResult(success=True)
+
+
+class _HumanDelayAction(CustomAction):
+    """Randomized sleep node for anti-robotic cadence inside pipelines."""
+
+    def __init__(self, config: AppConfig) -> None:
+        super().__init__()
+        self._config = config
+
+    def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        params = _parse_custom_param(argv.custom_action_param)
+        low = float(params.get("min_sec", self._config.guards.delay_min_sec))
+        high = float(params.get("max_sec", self._config.guards.delay_max_sec))
+        humanized_sleep(low, high)
+        return CustomAction.RunResult(success=True)
+
+
+def find_target_device(config: AppConfig) -> AdbDevice:
+    """Locate an Android device via MaaFramework Toolkit.find_adb_devices()."""
+    Toolkit.init_option(config.root_dir / "debug")
+    adb_override = config.adb_path or shutil.which("adb")
+    devices = Toolkit.find_adb_devices(specified_adb=adb_override)
+    if not devices:
+        raise RuntimeError(
+            "未检测到已连接的安卓设备。请确认已安装 adb (`brew install android-platform-tools`) "
+            "并在手机上开启 USB 调试或无线调试 (`adb connect IP:PORT`)。"
+        )
+    if config.adb_address:
+        for dev in devices:
+            if dev.address == config.adb_address:
+                return dev
+        available = ", ".join(d.address for d in devices)
+        raise RuntimeError(
+            f"未找到指定设备 {config.adb_address}，当前已发现设备: {available}"
+        )
+    return devices[0]
+
+
+def _build_session(
+    config: AppConfig, state: GuardRuntimeState
+) -> tuple[AdbDevice, AdbController, Resource, Tasker]:
+    if not has_ocr_models(config.ocr_model_dir):
+        raise RuntimeError(
+            f"缺少离线 OCR 模型（{config.ocr_model_dir}）。请先执行 `cym setup-ocr` 一键下载官方 PP-OCRv5 中文模型。"
+        )
+
+    device = find_target_device(config)
+    controller = AdbController(
+        adb_path=device.adb_path,
+        address=device.address,
+        screencap_methods=device.screencap_methods,
+        input_methods=device.input_methods,
+        config=device.config,
+    )
+    controller.post_connection().wait()
+    if not controller.connected:
+        raise RuntimeError(f"无法通过 ADB 连接到设备 {device.address}。")
+
+    resource = Resource()
+    resource.use_auto_ep()
+
+    # Register safety & humanized hooks before running tasks
+    resource.register_custom_recognition(
+        "FailClosedGuard", _FailClosedGuardRecognition(config, state)
+    )
+    resource.register_custom_recognition("CaptchaGuard", _CaptchaGuardRecognition(config))
+    resource.register_custom_action("AbortFlow", _AbortFlowAction(config, state))
+    resource.register_custom_action("PauseForHuman", _PauseForHumanAction(config, state))
+    resource.register_custom_action("HumanBrowse", _HumanBrowseAction(config, state))
+    resource.register_custom_action("HumanDelay", _HumanDelayAction(config))
+
+    bundle_job = resource.post_bundle(config.resource_path).wait()
+    if not bundle_job.succeeded:
+        raise RuntimeError(f"MaaFramework 资源加载失败: {config.resource_path}")
+
+    Tasker.set_debug_mode(False)
+    Tasker.set_save_draw(False)
+    Tasker.set_save_on_error(False)
+
+    tasker = Tasker()
+    if not tasker.bind(resource, controller):
+        raise RuntimeError("MaaFramework Tasker 绑定 Resource/Controller 失败。")
+
+    return device, controller, resource, tasker
+
+
+def check_gkd_installed(controller: AdbController) -> bool:
+    """Check if recommended companion app GKD (li.songe.gkd) is installed on device."""
+    try:
+        job = controller.post_shell("pm list packages li.songe.gkd").wait()
+        if job.succeeded:
+            return "li.songe.gkd" in (controller.shell_output or "")
+    except Exception:
+        pass
+    return False
+
+
+def inspect_screen(config: AppConfig) -> ScreenInspectResult:
+    """Capture one live screenshot in memory and dump all offline OCR boxes + safety verdict."""
+    state = GuardRuntimeState()
+    device, controller, _resource, tasker = _build_session(config, state)
+    controller.post_screencap().wait()
+    image = controller.cached_image
+    if image is None:
+        raise RuntimeError("截屏失败（当前界面可能开启了禁止截屏保护，例如银行/支付密码页）。")
+
+    reco_job = tasker.post_recognition(JRecognitionType.OCR, JOCR(), image).wait()
+    detail = reco_job.get()
+    boxes = _extract_ocr_boxes(detail)
+    verdict = evaluate_screen_texts([b.text for b in boxes], config.guards)
+    return ScreenInspectResult(
+        device_name=device.name,
+        device_address=device.address,
+        resolution=controller.resolution,
+        boxes=boxes,
+        verdict=verdict,
+    )
+
+
+def run_android_flows(
+    config: AppConfig, selected_flows: list[str] | None = None
+) -> list[TaskOutcome]:
+    """Execute enabled (or selected) offline MaaFramework life-app flows."""
+    targets: list[AndroidFlowConfig] = []
+    for name, flow in config.android.flows.items():
+        if selected_flows is not None:
+            if name in selected_flows:
+                targets.append(flow)
+        elif flow.enabled:
+            targets.append(flow)
+
+    if not targets:
+        return []
+
+    state = GuardRuntimeState()
+    try:
+        _device, _controller, _resource, tasker = _build_session(config, state)
+    except Exception as exc:
+        return [
+            TaskOutcome(
+                category="android",
+                name="maaframework-init",
+                status="failed",
+                summary=str(exc),
+            )
+        ]
+
+    outcomes: list[TaskOutcome] = []
+    for flow in targets:
+        state.stopped_by_guard = False
+        state.guard_reason = ""
+        state.captcha_pauses = 0
+
+        start = time.monotonic()
+        try:
+            job = tasker.post_task(flow.entry)
+            deadline = start + config.guards.max_flow_duration_sec
+            while not job.done:
+                if time.monotonic() > deadline:
+                    tasker.post_stop().wait()
+                    break
+                time.sleep(0.5)
+
+            elapsed = time.monotonic() - start
+            if state.stopped_by_guard:
+                outcomes.append(
+                    TaskOutcome(
+                        category="android",
+                        name=flow.name,
+                        status="guard_stopped",
+                        summary=state.guard_reason,
+                        duration_sec=elapsed,
+                    )
+                )
+            elif job.succeeded:
+                extra = f"（含 {state.captcha_pauses} 次人工验证）" if state.captcha_pauses else ""
+                outcomes.append(
+                    TaskOutcome(
+                        category="android",
+                        name=flow.name,
+                        status="ok",
+                        summary=f"{flow.description} 完成{extra}",
+                        duration_sec=elapsed,
+                    )
+                )
+            else:
+                outcomes.append(
+                    TaskOutcome(
+                        category="android",
+                        name=flow.name,
+                        status="failed",
+                        summary=f"流程未完全命中或超时（可运行 `cym inspect` 查看当前屏幕 OCR 文字）",
+                        duration_sec=elapsed,
+                    )
+                )
+        except Exception as exc:
+            outcomes.append(
+                TaskOutcome(
+                    category="android",
+                    name=flow.name,
+                    status="failed",
+                    summary=str(exc),
+                    duration_sec=time.monotonic() - start,
+                )
+            )
+        humanized_sleep(config.guards.delay_min_sec, config.guards.delay_max_sec)
+
+    if config.guards.auto_cleanup_screenshots:
+        debug_dir = config.root_dir / "debug"
+        if debug_dir.exists():
+            for img in debug_dir.rglob("*.png"):
+                try:
+                    img.unlink()
+                except OSError:
+                    pass
+
+    return outcomes

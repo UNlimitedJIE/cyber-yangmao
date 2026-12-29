@@ -1,0 +1,102 @@
+# ==============================================================================
+# Curated Upstream Silent Check-in Catalog (Zero Wheel-Reinvention)
+#
+# cyber-yangmao does NOT duplicate or hardcode fragile HTTP scraping scripts.
+# Instead, bind mature, actively maintained open-source repositories here (or
+# override privately in `upstream/manifest.local.yaml`, which is gitignored).
+# Cloned repos live under `upstream/repos/` (also gitignored).
+# ==============================================================================
+
+companions:
+  gkd:
+    name: "GKD (搞快点)"
+    repo: "https://github.com/gkd-kit/gkd"
+    role: "安卓端开屏广告与活动弹窗自动清理（强烈建议与 MaaFramework 配合使用）"
+
+upstreams:
+  # --- 1. WPS Office (via Sitoi/dailycheckin or community script) ---
+  dailycheckin_wps:
+    name: "WPS 每日打卡领会员/空间"
+    kind: "pypi_module"
+    module: "dailycheckin"
+    required_env:
+      - "WPS_COOKIE"
+    notes: "先执行 `pip install -e '.[dailycheckin]'` 或改用你信任的青龙 WPS 脚本仓库。"
+
+  # --- 2. 什么值得买 SMZDM (via hex-ci/smzdm_script) ---
+  hex_ci_smzdm:
+    name: "什么值得买签到、碎银子与日常任务"
+    kind: "git_python"
+    repo_url: "https://github.com/hex-ci/smzdm_script.git"
+    script: "main.py"
+    install_requirements: true
+    required_env:
+      - "ANDROID_COOKIE"
+    notes: "上游仓库: https://github.com/hex-ci/smzdm_script (配置 ANDROID_COOKIE)"
+
+  # --- 3. 顺丰速运 (Pluggable Qinglong-compatible slot) ---
+  community_sf:
+    name: "顺丰速运积分签到"
+    kind: "git_python"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "SF_COOKIE"
+    notes: "在 upstream/manifest.local.yaml 填入你信任的开源顺丰脚本仓库 URL 与脚本名。"
+
+  # --- 4. 美团 / 饿了么 (Pluggable Qinglong-compatible slots) ---
+  community_meituan:
+    name: "美团神券 / 美团豆"
+    kind: "git_python"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "MEITUAN_COOKIE"
+    notes: "例如可绑定社区维护的美团签到仓库或本地青龙脚本。"
+
+  community_eleme:
+    name: "饿了么吃货豆"
+    kind: "git_node"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "ELEME_COOKIE"
+    notes: "支持直接挂载任意 Node.js 青龙规范脚本。"
+
+  # --- 5. 茶饮/餐饮小程序 (霸王茶姬 / 瑞幸 / 海底捞等) ---
+  community_tea:
+    name: "茶饮与餐饮小程序签到"
+    kind: "git_python"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "CHAGEE_TOKEN"
+    notes: "微信小程序接口变动较快，建议在 manifest.local.yaml 绑定活跃的青龙公开脚本库。"
+
+  # --- 6. 京东 / 运营商 / 滴滴 (Pluggable slots) ---
+  community_jd:
+    name: "京东京豆签到"
+    kind: "git_node"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "JD_COOKIE"
+    notes: "可绑定你信任的 Node.js 京东签到脚本。"
+
+  community_carrier:
+    name: "运营商（移动/联通/电信）话费流量"
+    kind: "git_python"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "UNICOM_COOKIE"
+    notes: "可绑定对应省份/运营商的开源签到脚本。"
+
+  community_didi:
+    name: "滴滴出行每日领券"
+    kind: "git_python"
+    repo_url: ""
+    script: ""
+    required_env:
+      - "DIDI_TOKEN"
+    notes: "可绑定开源滴滴签到/领券脚本。"

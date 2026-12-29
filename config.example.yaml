@@ -1,0 +1,133 @@
+# ==============================================================================
+# cyber-yangmao Master Configuration Template
+# Copy to `config.local.yaml` (gitignored) to customize your personal setup.
+# ==============================================================================
+
+project:
+  name: "cyber-yangmao"
+  language: "zh-CN"
+
+# --- Safety Guards (Primary Phone Protection) ---
+guards:
+  # Fail-closed: abort current sub-task immediately if any keyword appears on screen
+  fail_closed_keywords:
+    - "立即支付"
+    - "确认付款"
+    - "免密支付"
+    - "确认下单"
+    - "提交订单"
+    - "开通花呗"
+    - "立即借款"
+    - "确认授权"
+    - "实名认证"
+    - "绑定银行卡"
+    - "充值"
+    - "购买"
+  # Human-in-the-loop: NEVER attempt to solve/bypass CAPTCHA; pause & notify user
+  captcha_keywords:
+    - "滑动验证"
+    - "拖动滑块"
+    - "安全验证"
+    - "人机验证"
+    - "请完成验证"
+    - "向右滑动"
+    - "点击图中"
+  # Humanized timing (seconds) to lower account risk-control sensitivity
+  delay_min_sec: 1.2
+  delay_max_sec: 3.0
+  # Wait timeout (seconds) when paused for human CAPTCHA completion
+  captcha_wait_timeout_sec: 120
+  # Hard cap on per-flow duration (seconds) to avoid infinite loops
+  max_flow_duration_sec: 480
+  # Delete temporary debug screenshots automatically after a run
+  auto_cleanup_screenshots: true
+
+# --- Engine A: Offline Android Engine (Powered by MaaFramework) ---
+android:
+  engine: "maaframework" # "maaframework" (default, 100% offline) | "midscene" (optional slot)
+  resource_dir: "assets/resource/base"
+  # Recommended companion app on phone to auto-dismiss splash ads & popups
+  recommend_gkd: true
+  # Enable/disable individual MaaFramework pipelines
+  flows:
+    taobao_coin:
+      enabled: true
+      entry: "TaobaoCoinStart"
+      description: "淘宝：淘金币签到与纯浏览任务"
+      package: "com.taobao.taobao"
+    alipay_market:
+      enabled: true
+      entry: "AlipayMarketStart"
+      description: "支付宝：惊喜集市、会员积分与纯浏览任务"
+      package: "com.eg.android.AlipayGphone"
+    sgcc_power:
+      enabled: true
+      entry: "SgccPowerStart"
+      description: "网上国网：每日签到与电费积分任务"
+      package: "com.sgcc.wsgw.cn"
+    amap_checkin:
+      enabled: true
+      entry: "AmapCheckinStart"
+      description: "高德地图：打车签到与积分领取"
+      package: "com.autonavi.minimap"
+
+# --- Engine B: Silent Backend Orchestrator (Reusing Mature Upstream GitHub Repos) ---
+# Actual upstream repo sources & commands live in `upstream/manifest.yaml`.
+# Toggle only the ones you have configured in `.env`.
+silent:
+  timeout_sec: 180
+  tasks:
+    wps:
+      enabled: true
+      upstream_id: "dailycheckin_wps"
+      description: "WPS Office 每日打卡领会员/空间"
+    smzdm:
+      enabled: true
+      upstream_id: "hex_ci_smzdm"
+      description: "什么值得买签到、碎银子与日常任务"
+    sf_express:
+      enabled: false
+      upstream_id: "community_sf"
+      description: "顺丰速运积分签到（需先在 upstream/manifest.yaml 绑定你信任的上游脚本）"
+    meituan:
+      enabled: false
+      upstream_id: "community_meituan"
+      description: "美团神券/美团豆"
+    eleme:
+      enabled: false
+      upstream_id: "community_eleme"
+      description: "饿了么吃货豆"
+    tea_miniapp:
+      enabled: false
+      upstream_id: "community_tea"
+      description: "茶饮小程序（霸王茶姬/瑞幸/海底捞等）"
+    jd:
+      enabled: false
+      upstream_id: "community_jd"
+      description: "京东京豆/签到"
+    carrier:
+      enabled: false
+      upstream_id: "community_carrier"
+      description: "运营商（移动/联通/电信）话费与流量签到"
+    didi:
+      enabled: false
+      upstream_id: "community_didi"
+      description: "滴滴出行每日领券"
+
+# --- Financial Safety Reminders (Manual Checklist in Daily Report) ---
+# Banking & UnionPay apps have strict anti-automation/anti-screenshot controls.
+# Keep them manual and simply remind yourself inside the daily digest.
+reminders:
+  enabled: true
+  items:
+    - name: "云闪付"
+      hint: "每日签到领积点 / 查看还款券与本地消费券"
+    - name: "常用银行 App（招行/建行/农行等）"
+      hint: "掌银每日签到与转盘积分（可攒换微信立减金 / 话费券）"
+
+# --- Notifications ---
+notify:
+  macos_desktop_alert: true
+  apprise_urls_env: "CYM_NOTIFY_URLS"
+  send_on_success: true
+  send_on_failure: true

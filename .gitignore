@@ -1,0 +1,44 @@
+# === Secrets & Personal Configuration (NEVER COMMIT) ===
+.env
+.env.*
+!.env.example
+config.local.yaml
+config.yaml
+*.secret
+*.key
+cookies.json
+tokens.json
+
+# === Runtime Screenshots, Debug Dumps & Logs (Privacy Protection!) ===
+debug/
+logs/
+screenshots/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.log
+
+# === Downloaded Large Assets & Upstream Clones ===
+assets/resource/base/model/ocr/*
+!assets/resource/base/model/ocr/.gitkeep
+upstream/repos/
+upstream/local/
+upstream/manifest.local.yaml
+
+# === Python & Virtual Environments ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# === macOS & Editor Files ===
+.DS_Store
+.vscode/
+.idea/

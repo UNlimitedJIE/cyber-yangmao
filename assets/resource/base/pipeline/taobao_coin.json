@@ -1,0 +1,182 @@
+{
+  "TaobaoCoinStart": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "com.taobao.taobao"
+      }
+    },
+    "post_delay": 4500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoOpenCoinEntry",
+      "TaobaoOpenMineTab"
+    ]
+  },
+  "TaobaoOpenMineTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["我的淘宝"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2000,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoOpenCoinEntry"
+    ]
+  },
+  "TaobaoOpenCoinEntry": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["领淘金币", "淘金币"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 3500,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinSignIn",
+      "TaobaoCoinOpenTaskDrawer"
+    ]
+  },
+  "TaobaoCoinSignIn": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "今日签到",
+          "立即签到",
+          "点击签到",
+          "签到领",
+          "领今日金币",
+          "直接领"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinOpenTaskDrawer"
+    ]
+  },
+  "TaobaoCoinOpenTaskDrawer": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "赚金币",
+          "赚更多金币",
+          "做任务赚",
+          "更多任务"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimReward",
+      "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinDone"
+    ]
+  },
+  "TaobaoCoinClaimReward": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "领取奖励",
+          "立即领取",
+          "领金币"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 1800,
+    "max_hit": 10,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimReward",
+      "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinDone"
+    ]
+  },
+  "TaobaoCoinDoBrowseTask": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "去逛逛",
+          "去浏览",
+          "去看看",
+          "去完成"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2500,
+    "max_hit": 10,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "TaobaoCoinBrowseAction"
+    ]
+  },
+  "TaobaoCoinBrowseAction": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanBrowse",
+        "custom_action_param": {
+          "seconds": 18,
+          "press_back": true
+        }
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoCoinClaimReward",
+      "TaobaoCoinDoBrowseTask",
+      "TaobaoCoinDone"
+    ]
+  },
+  "TaobaoCoinDone": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay",
+        "custom_action_param": {
+          "min_sec": 0.8,
+          "max_sec": 1.5
+        }
+      }
+    },
+    "next": []
+  }
+}

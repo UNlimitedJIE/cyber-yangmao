@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cyber-yangmao"
+version = "0.1.0"
+description = "赛博薅羊毛 — Zero-wheel-reinvention personal daily task orchestrator powered by offline MaaFramework + curated upstream silent check-in repos."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+    {name = "cyber-yangmao contributors"}
+]
+keywords = ["android", "automation", "maaframework", "ocr", "checkin", "daily-tasks", "qinglong"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "maafw>=5.0.0",
+    "apprise>=1.9.0",
+    "pyyaml>=6.0.1",
+    "python-dotenv>=1.0.1",
+    "rich>=13.7.0",
+    "typer>=0.12.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+dailycheckin = [
+    "dailycheckin>=0.3.0",
+]
+
+[project.scripts]
+cym = "cyber_yangmao.cli:app"
+cyber-yangmao = "cyber_yangmao.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

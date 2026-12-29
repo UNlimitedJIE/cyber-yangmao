@@ -1,0 +1,64 @@
+{
+  "GuardFailClosed": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "FailClosedGuard"
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "AbortFlow"
+      }
+    },
+    "next": []
+  },
+  "GuardCaptchaPause": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CaptchaGuard"
+      }
+    },
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "PauseForHuman"
+      }
+    },
+    "next": []
+  },
+  "CommonDismissPopup": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "跳过",
+          "以后再说",
+          "暂不升级",
+          "暂不更新",
+          "我知道了",
+          "知道了",
+          "残忍拒绝",
+          "暂不开启",
+          "暂不允许"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 1000,
+    "max_hit": 8,
+    "next": []
+  },
+  "CommonHumanDelay": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay"
+      }
+    },
+    "next": []
+  }
+}

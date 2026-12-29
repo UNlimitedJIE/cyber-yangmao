@@ -1,0 +1,162 @@
+{
+  "AlipayMarketStart": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "com.eg.android.AlipayGphone"
+      }
+    },
+    "post_delay": 4500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayOpenSurpriseMarket",
+      "AlipayOpenMineTab"
+    ]
+  },
+  "AlipayOpenSurpriseMarket": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "惊喜集市",
+          "逛集市"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 3500,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayMarketSignIn",
+      "AlipayMarketDoBrowseTask",
+      "AlipayMarketDone"
+    ]
+  },
+  "AlipayOpenMineTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["我的"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2000,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayOpenSurpriseMarket",
+      "AlipayOpenMember"
+    ]
+  },
+  "AlipayOpenMember": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["支付宝会员"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 3000,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayMarketSignIn",
+      "AlipayMarketDone"
+    ]
+  },
+  "AlipayMarketSignIn": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "全部领取",
+          "今日签到",
+          "立即签到",
+          "签到领",
+          "每日签到",
+          "拆惊喜",
+          "领奖励",
+          "立即领取"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
+    "max_hit": 8,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayMarketSignIn",
+      "AlipayMarketDoBrowseTask",
+      "AlipayMarketDone"
+    ]
+  },
+  "AlipayMarketDoBrowseTask": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "去逛逛",
+          "去浏览",
+          "去看看",
+          "去完成"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2500,
+    "max_hit": 8,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "AlipayMarketBrowseAction"
+    ]
+  },
+  "AlipayMarketBrowseAction": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanBrowse",
+        "custom_action_param": {
+          "seconds": 17,
+          "press_back": true
+        }
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AlipayMarketSignIn",
+      "AlipayMarketDoBrowseTask",
+      "AlipayMarketDone"
+    ]
+  },
+  "AlipayMarketDone": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay",
+        "custom_action_param": {
+          "min_sec": 0.8,
+          "max_sec": 1.5
+        }
+      }
+    },
+    "next": []
+  }
+}

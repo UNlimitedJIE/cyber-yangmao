@@ -1,0 +1,142 @@
+{
+  "SgccPowerStart": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "com.sgcc.wsgw.cn"
+      }
+    },
+    "post_delay": 5000,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "SgccOpenSignEntry",
+      "SgccOpenMineTab"
+    ]
+  },
+  "SgccOpenMineTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["我的"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2000,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "SgccOpenSignEntry",
+      "SgccDone"
+    ]
+  },
+  "SgccOpenSignEntry": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "每日签到",
+          "签到领积分",
+          "去签到",
+          "签到",
+          "我的积分"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2500,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "SgccClickSignNow",
+      "SgccDoBrowseTask",
+      "SgccDone"
+    ]
+  },
+  "SgccClickSignNow": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "立即签到",
+          "点击签到",
+          "领取积分",
+          "立即领取"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2000,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "SgccDoBrowseTask",
+      "SgccDone"
+    ]
+  },
+  "SgccDoBrowseTask": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "去浏览",
+          "去看看",
+          "去逛逛",
+          "去完成"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
+    "max_hit": 6,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "SgccBrowseAction"
+    ]
+  },
+  "SgccBrowseAction": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanBrowse",
+        "custom_action_param": {
+          "seconds": 15,
+          "press_back": true
+        }
+      }
+    },
+    "post_delay": 1500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "SgccClickSignNow",
+      "SgccDoBrowseTask",
+      "SgccDone"
+    ]
+  },
+  "SgccDone": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay",
+        "custom_action_param": {
+          "min_sec": 0.8,
+          "max_sec": 1.5
+        }
+      }
+    },
+    "next": []
+  }
+}

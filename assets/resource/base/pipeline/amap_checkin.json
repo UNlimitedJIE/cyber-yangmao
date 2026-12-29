@@ -1,0 +1,98 @@
+{
+  "AmapCheckinStart": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "StartApp",
+      "param": {
+        "package": "com.autonavi.minimap"
+      }
+    },
+    "post_delay": 4500,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AmapOpenMineTab"
+    ]
+  },
+  "AmapOpenMineTab": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": ["我的"]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2200,
+    "max_hit": 2,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AmapOpenSignEntry",
+      "AmapDone"
+    ]
+  },
+  "AmapOpenSignEntry": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "每日签到",
+          "签到领",
+          "去签到",
+          "高德积分",
+          "天天得好礼",
+          "签到"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2500,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AmapClickSignNow",
+      "AmapDone"
+    ]
+  },
+  "AmapClickSignNow": {
+    "recognition": {
+      "type": "OCR",
+      "param": {
+        "expected": [
+          "立即签到",
+          "签到领金币",
+          "领积分",
+          "立即领取",
+          "领取"
+        ]
+      }
+    },
+    "action": "Click",
+    "post_delay": 2000,
+    "max_hit": 4,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonDismissPopup",
+      "AmapDone"
+    ]
+  },
+  "AmapDone": {
+    "recognition": "DirectHit",
+    "action": {
+      "type": "Custom",
+      "param": {
+        "custom_action": "HumanDelay",
+        "custom_action_param": {
+          "min_sec": 0.8,
+          "max_sec": 1.5
+        }
+      }
+    },
+    "next": []
+  }
+}
