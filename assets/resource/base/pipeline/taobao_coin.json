@@ -13,6 +13,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -43,6 +44,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -76,6 +78,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoOpenCoinEntry"
@@ -102,6 +105,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinClaimTopBonus",
@@ -125,6 +129,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinSignIn",
@@ -155,6 +160,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "TaobaoCoinOpenTaskDrawer"
@@ -182,6 +188,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -213,6 +220,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -243,6 +251,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -295,6 +304,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "TaobaoCoinBrowseAction"
     ]
@@ -317,6 +327,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
@@ -353,6 +364,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",

@@ -488,7 +488,8 @@ class _HumanBrowseAction(CustomAction):
                 controller.post_screencap().wait()
                 image = controller.cached_image
                 if image is not None:
-                    texts = [b.text for b in self._ocr_cache.get_boxes(context, image)]
+                    boxes = self._ocr_cache.get_boxes(context, image)
+                    texts = [b.text for b in boxes]
                     verdict = evaluate_screen_texts(texts, self._config.guards)
                     if verdict.status == "fail_closed":
                         self._state.stopped_by_guard = True
@@ -502,6 +503,19 @@ class _HumanBrowseAction(CustomAction):
                         res = pause.run(context, argv)
                         if not res.success or self._state.stopped_by_guard:
                             return res
+                    # Auto-tap "刷新/重试" if an H5 browse page hits a transient error popup
+                    joined_screen = " ".join(texts)
+                    if any(
+                        err in joined_screen
+                        for err in ("系统出了点问题", "系统开小差", "加载失败", "网络异常")
+                    ):
+                        for b in boxes:
+                            if any(btn in b.text for btn in ("刷新", "重新加载", "重试")):
+                                cx = b.box[0] + b.box[2] // 2
+                                cy = b.box[1] + b.box[3] // 2
+                                controller.post_click(cx, cy).wait()
+                                humanized_sleep(0.8, 1.4)
+                                break
 
             # Continuously randomized human scroll: varied amplitude/speed + occasional double-flick & back-scroll
             direction = "down" if (step > 1 and random.random() < 0.25) else "up"

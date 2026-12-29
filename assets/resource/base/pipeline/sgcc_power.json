@@ -11,6 +11,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccOpenSignEntry",
       "SgccOpenMineTab"
@@ -29,6 +30,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccOpenSignEntry",
       "SgccDone"
@@ -53,6 +55,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccClickSignNow",
       "SgccDoBrowseTask",
@@ -77,6 +80,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccDoBrowseTask",
       "SgccDone"
@@ -100,6 +104,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "SgccBrowseAction"
     ]
   },
@@ -119,6 +124,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccClickSignNow",
       "SgccDoBrowseTask",

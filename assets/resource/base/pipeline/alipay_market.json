@@ -13,6 +13,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayDrawerSignIn",
@@ -47,6 +48,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayOpenEarnCoins",
@@ -72,6 +74,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "AlipayOpenSurpriseMarket",
       "AlipayMarketDone"
@@ -100,6 +103,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayDrawerSignIn",
@@ -124,6 +128,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
@@ -151,6 +156,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
@@ -179,6 +185,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "AlipayMarketBrowseAction"
     ]
   },
@@ -200,6 +207,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
@@ -235,6 +243,7 @@
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "AlipayMarketClaimReward",
       "AlipayMarketDoBrowseTask",
