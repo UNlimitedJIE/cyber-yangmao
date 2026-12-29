@@ -273,6 +273,13 @@ class _SafeTaskButtonRecognition(CustomRecognition):
         "点外卖",
         "买菜",
         "淘宝秒杀",
+        "语音",
+        "找商品",
+        "说话",
+        "麦克风",
+        "拍照",
+        "拍立淘",
+        "扫一扫",
     )
 
     def __init__(self, ocr_cache: _FrameOcrCache) -> None:
