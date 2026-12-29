@@ -503,10 +503,14 @@ class _HumanBrowseAction(CustomAction):
                         if not res.success or self._state.stopped_by_guard:
                             return res
 
-            # Non-uniform human scroll: varied amplitudes + bursty fast/slow/dwell pauses
-            direction = "down" if (step > 1 and random.random() < 0.22) else "up"
+            # Continuously randomized human scroll: varied amplitude/speed + occasional double-flick & back-scroll
+            direction = "down" if (step > 1 and random.random() < 0.25) else "up"
             _perform_human_swipe(controller, width, height, direction=direction)
             step += 1
+            if direction == "up" and random.random() < 0.18 and (end_time - time.monotonic()) > 1.0:
+                time.sleep(random.uniform(0.14, 0.32))
+                _perform_human_swipe(controller, width, height, direction="up")
+                step += 1
             remaining = end_time - time.monotonic()
             pause_sec = humanized_browse_pause(remaining)
             if pause_sec <= 0.05:

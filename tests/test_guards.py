@@ -49,7 +49,7 @@ def test_humanized_swipe_stays_in_bounds() -> None:
             assert 20 <= x2 <= 1060
             assert 0 < y1 < 2400
             assert 0 < y2 < 2400
-            assert 150 <= ms <= 450
+            assert 120 <= ms <= 520
             if direction == "up":
                 assert y1 > y2
             else:
@@ -57,11 +57,11 @@ def test_humanized_swipe_stays_in_bounds() -> None:
 
 
 def test_humanized_browse_pause_is_non_uniform_and_capped() -> None:
-    samples = [humanized_browse_pause(10.0) for _ in range(100)]
-    assert all(0.2 <= s <= 4.1 for s in samples)
-    # Should produce varied short bursts and longer dwells (non-metronomic)
-    assert min(samples) < 0.7
-    assert max(samples) > 2.0
+    samples = [humanized_browse_pause(10.0) for _ in range(150)]
+    assert all(0.18 <= s <= 4.8 for s in samples)
+    # Log-normal distribution yields wide natural variance (short flicks + long dwells)
+    assert min(samples) < 0.6
+    assert max(samples) > 2.2
     assert humanized_browse_pause(0.5) <= 0.5
 
 
