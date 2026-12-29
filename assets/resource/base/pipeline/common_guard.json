@@ -113,6 +113,7 @@
         "custom_recognition_param": {
           "expected": [
             "历史搜索",
+            "搜索历史",
             "搜索发现"
           ]
         }

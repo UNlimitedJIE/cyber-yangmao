@@ -15,6 +15,7 @@
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
+      "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "AlipayDrawerSignIn",
       "AlipayMarketClaimReward",
@@ -29,20 +30,22 @@
     "recognition": {
       "type": "Custom",
       "param": {
-        "custom_recognition": "CachedOcrText",
+        "custom_recognition": "SubstringOcr",
         "custom_recognition_param": {
           "expected": [
             "惊喜市集",
             "惊喜集市",
             "逛市集",
             "逛集市"
-          ]
+          ],
+          "min_y": 260,
+          "max_y": 1400
         }
       }
     },
     "action": "Click",
     "pre_delay": 60,
-    "post_delay": 1300,
+    "post_delay": 1400,
     "rate_limit": 200,
     "max_hit": 6,
     "next": [
@@ -50,10 +53,10 @@
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonCancelCrossApp",
+      "[JumpBack]CommonRecoverBack",
       "[JumpBack]CommonDismissPopup",
       "AlipayOpenEarnCoins",
-      "AlipayDrawerSignIn",
-      "AlipayMarketDone"
+      "AlipayDrawerSignIn"
     ]
   },
   "AlipayOpenMineTab": {
