@@ -15,7 +15,6 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import yaml
 
@@ -132,6 +131,41 @@ def _summarize_output(stdout: str, stderr: str) -> str:
     return redact_secrets(tail)[:180]
 
 
+def _resolve_git_command(
+    config: AppConfig, spec: UpstreamSpec
+) -> tuple[list[str] | None, Path | None, str, str]:
+    """Resolve executable command & cwd for git_python / git_node upstreams.
+
+    Returns (cmd, cwd, error_status, error_message).
+    """
+    if not spec.repo_url or not spec.script:
+        return (
+            None,
+            None,
+            "skipped",
+            "模板任务尚未绑定上游仓库 URL / 脚本路径（见 upstream/manifest.yaml）",
+        )
+
+    if spec.kind == "git_node":
+        runner = shutil.which("node")
+        if not runner:
+            return None, None, "failed", "运行此上游脚本需要 Node.js"
+    else:
+        runner = sys.executable
+
+    repo_dir = config.root_dir / "upstream" / "repos" / spec.upstream_id
+    if not repo_dir.exists():
+        ok, msg = sync_upstream_repo(config, spec)
+        if not ok:
+            return None, None, "failed", msg
+
+    script_path = repo_dir / spec.script
+    if not script_path.exists():
+        return None, None, "failed", f"上游脚本不存在: {spec.script}"
+
+    return [runner, str(script_path)], repo_dir, "", ""
+
+
 def run_single_silent_task(
     config: AppConfig, task: SilentTaskConfig, specs: dict[str, UpstreamSpec]
 ) -> TaskOutcome:
@@ -168,74 +202,17 @@ def run_single_silent_task(
                 )
             cmd = [sys.executable, "-m", spec.module]
             cwd = config.root_dir
-        elif spec.kind == "git_python":
-            if not spec.repo_url or not spec.script:
+        elif spec.kind in ("git_python", "git_node"):
+            cmd_opt, cwd_opt, err_status, err_msg = _resolve_git_command(config, spec)
+            if cmd_opt is None or cwd_opt is None:
                 return TaskOutcome(
                     category="silent",
                     name=task.name,
-                    status="skipped",
-                    summary="模板任务尚未绑定上游仓库 URL / 脚本路径（见 upstream/manifest.yaml）",
-                )
-            repo_dir = config.root_dir / "upstream" / "repos" / spec.upstream_id
-            if not repo_dir.exists():
-                ok, msg = sync_upstream_repo(config, spec)
-                if not ok:
-                    return TaskOutcome(
-                        category="silent",
-                        name=task.name,
-                        status="failed",
-                        summary=msg,
-                        duration_sec=time.monotonic() - start,
-                    )
-            script_path = repo_dir / spec.script
-            if not script_path.exists():
-                return TaskOutcome(
-                    category="silent",
-                    name=task.name,
-                    status="failed",
-                    summary=f"上游脚本不存在: {spec.script}",
+                    status=err_status,
+                    summary=err_msg,
                     duration_sec=time.monotonic() - start,
                 )
-            cmd = [sys.executable, str(script_path)]
-            cwd = repo_dir
-        elif spec.kind == "git_node":
-            if not spec.repo_url or not spec.script:
-                return TaskOutcome(
-                    category="silent",
-                    name=task.name,
-                    status="skipped",
-                    summary="模板任务尚未绑定上游 Node 脚本（见 upstream/manifest.yaml）",
-                )
-            node_bin = shutil.which("node")
-            if not node_bin:
-                return TaskOutcome(
-                    category="silent",
-                    name=task.name,
-                    status="failed",
-                    summary="运行此上游脚本需要 Node.js",
-                )
-            repo_dir = config.root_dir / "upstream" / "repos" / spec.upstream_id
-            if not repo_dir.exists():
-                ok, msg = sync_upstream_repo(config, spec)
-                if not ok:
-                    return TaskOutcome(
-                        category="silent",
-                        name=task.name,
-                        status="failed",
-                        summary=msg,
-                        duration_sec=time.monotonic() - start,
-                    )
-            script_path = repo_dir / spec.script
-            if not script_path.exists():
-                return TaskOutcome(
-                    category="silent",
-                    name=task.name,
-                    status="failed",
-                    summary=f"上游脚本不存在: {spec.script}",
-                    duration_sec=time.monotonic() - start,
-                )
-            cmd = [node_bin, str(script_path)]
-            cwd = repo_dir
+            cmd, cwd = cmd_opt, cwd_opt
         elif spec.kind == "local_script":
             script_path = config.root_dir / spec.script
             if not script_path.exists():
@@ -306,11 +283,25 @@ def run_silent_tasks(
     """Run all enabled (or explicitly selected) silent backend check-in tasks."""
     specs = load_upstream_manifest(config.root_dir)
     outcomes: list[TaskOutcome] = []
-    for name, task in config.silent.tasks.items():
-        if selected_tasks is not None:
-            if name not in selected_tasks:
-                continue
-        elif not task.enabled:
-            continue
-        outcomes.append(run_single_silent_task(config, task, specs))
+
+    if selected_tasks is not None:
+        for req_name in selected_tasks:
+            task = config.silent.tasks.get(req_name)
+            if task is None:
+                available = ", ".join(config.silent.tasks.keys())
+                outcomes.append(
+                    TaskOutcome(
+                        category="silent",
+                        name=req_name,
+                        status="failed",
+                        summary=f"未找到任务「{req_name}」（可用任务: {available}）",
+                    )
+                )
+            else:
+                outcomes.append(run_single_silent_task(config, task, specs))
+        return outcomes
+
+    for task in config.silent.tasks.values():
+        if task.enabled:
+            outcomes.append(run_single_silent_task(config, task, specs))
     return outcomes

@@ -7,25 +7,35 @@
         "package": "com.sgcc.wsgw.cn"
       }
     },
-    "post_delay": 5000,
+    "pre_delay": 60,
+    "post_delay": 2000,
+    "rate_limit": 200,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
+      "SgccClickSignNow",
       "SgccOpenSignEntry",
       "SgccOpenMineTab"
     ]
   },
   "SgccOpenMineTab": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": ["我的"]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": ["我的"],
+          "min_y": 1400
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2000,
+    "pre_delay": 60,
+    "post_delay": 700,
+    "rate_limit": 200,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -38,19 +48,25 @@
   },
   "SgccOpenSignEntry": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "每日签到",
-          "签到领积分",
-          "去签到",
-          "签到",
-          "我的积分"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "每日签到",
+            "签到领积分",
+            "去签到",
+            "签到",
+            "我的积分"
+          ],
+          "min_y": 150
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2500,
+    "pre_delay": 60,
+    "post_delay": 1000,
+    "rate_limit": 200,
     "max_hit": 3,
     "next": [
       "GuardFailClosed",
@@ -58,24 +74,30 @@
       "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
       "SgccClickSignNow",
-      "SgccDoBrowseTask",
-      "SgccDone"
+      "SgccDoBrowseTask"
     ]
   },
   "SgccClickSignNow": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "立即签到",
-          "点击签到",
-          "领取积分",
-          "立即领取"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["签到", "积分", "国网"],
+          "expected": [
+            "立即签到",
+            "点击签到",
+            "领取积分",
+            "立即领取"
+          ],
+          "min_y": 200
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2000,
+    "pre_delay": 60,
+    "post_delay": 750,
+    "rate_limit": 200,
     "max_hit": 3,
     "next": [
       "GuardFailClosed",
@@ -88,19 +110,23 @@
   },
   "SgccDoBrowseTask": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "去浏览",
-          "去看看",
-          "去逛逛",
-          "去完成"
-        ]
+        "custom_recognition": "SafeTaskButton",
+        "custom_recognition_param": {
+          "buttons": ["去浏览", "去看看", "去逛逛", "去完成"],
+          "require_screen_keywords": ["签到", "积分", "任务"],
+          "extra_skip_keywords": ["交费", "缴费", "办电", "绑户", "户号", "购电"],
+          "min_btn_x": 450,
+          "min_y": 400
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2200,
-    "max_hit": 6,
+    "pre_delay": 60,
+    "post_delay": 750,
+    "rate_limit": 200,
+    "max_hit": 5,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
@@ -120,7 +146,9 @@
         }
       }
     },
-    "post_delay": 1500,
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
@@ -138,8 +166,8 @@
       "param": {
         "custom_action": "HumanDelay",
         "custom_action_param": {
-          "min_sec": 0.8,
-          "max_sec": 1.5
+          "min_sec": 0.2,
+          "max_sec": 0.5
         }
       }
     },

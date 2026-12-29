@@ -205,6 +205,15 @@ def doctor(
         try:
             dev = find_target_device(cfg)
             table.add_row("安卓设备", "[green]已连接[/green]", f"{dev.name} ({dev.address})")
+            if cfg.android.recommend_gkd:
+                gkd_ok = check_gkd_installed(str(dev.adb_path), dev.address)
+                table.add_row(
+                    "GKD 弹窗搭档",
+                    "[green]已安装[/green]" if gkd_ok else "[dim]未安装[/dim]",
+                    "已检测到 li.songe.gkd"
+                    if gkd_ok
+                    else "推荐安装 gkd-kit/gkd 自动清理开屏广告与浮窗",
+                )
         except Exception as exc:
             table.add_row("安卓设备", "[yellow]未连接[/yellow]", str(exc)[:90])
     else:
@@ -312,20 +321,29 @@ def sync_upstream(
         console.print(f"{mark} {spec.upstream_id} ({spec.name}): {msg}")
 
 
-def _start_scrcpy_mirror(serial: str = "") -> subprocess.Popen | None:
-    scrcpy_bin = shutil.which("scrcpy")
-    if not scrcpy_bin:
-        console.print("[yellow]提示: 未安装 scrcpy，无法自动弹出投屏窗口（可运行 `brew install scrcpy`）。[/yellow]")
-        return None
+def _build_scrcpy_cmd(scrcpy_bin: str, serial: str = "") -> list[str]:
     cmd = [
         scrcpy_bin,
         "--window-title=cyber-yangmao 实时画面（可随时手动接管）",
         "--max-fps=30",
         "--stay-awake",
+        "--window-width=380",
     ]
     if serial:
         cmd.extend(["-s", serial])
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return cmd
+
+
+def _start_scrcpy_mirror(serial: str = "") -> subprocess.Popen | None:
+    scrcpy_bin = shutil.which("scrcpy")
+    if not scrcpy_bin:
+        console.print("[yellow]提示: 未安装 scrcpy，无法自动弹出投屏窗口（可运行 `brew install scrcpy`）。[/yellow]")
+        return None
+    return subprocess.Popen(
+        _build_scrcpy_cmd(scrcpy_bin, serial),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 @app.command()
@@ -338,23 +356,15 @@ def mirror(
     if not scrcpy_bin:
         console.print("[red]✗ 未安装 scrcpy，请先运行 `brew install scrcpy`[/red]")
         raise typer.Exit(1)
-    serial = cfg.adb_address
-    cmd = [
-        scrcpy_bin,
-        "--window-title=cyber-yangmao 实时画面（可随时手动接管）",
-        "--max-fps=30",
-        "--stay-awake",
-    ]
-    if serial:
-        cmd.extend(["-s", serial])
     console.print("[green]✓ 正在打开安卓实时投屏窗口...[/green]（关闭窗口即可退出）")
-    subprocess.run(cmd, check=False)
+    subprocess.run(_build_scrcpy_cmd(scrcpy_bin, cfg.adb_address), check=False)
 
 
 @run_app.command("android")
 def run_android(
     flows: Annotated[list[str] | None, typer.Argument(help="指定流程名（如 taobao_coin alipay_market），留空跑全部已启用流程")] = None,
     mirror_screen: Annotated[bool, typer.Option("--mirror", "-m", help="运行时自动弹出 scrcpy 实时投屏窗口")] = False,
+    max_tasks: Annotated[int | None, typer.Option("--max-tasks", "-n", min=1, max=30, help="临时覆盖每个流程单轮最大浏览任务数（默认按温和防频控配置）")] = None,
     no_notify: Annotated[bool, typer.Option("--no-notify", help="本次不发送通知推送")] = False,
     config_file: Annotated[Path | None, typer.Option("--config", "-c")] = None,
 ) -> None:
@@ -363,7 +373,10 @@ def run_android(
     mirror_proc = _start_scrcpy_mirror(cfg.adb_address) if mirror_screen else None
     try:
         outcomes = run_android_flows(
-            cfg, selected_flows=flows, on_step=lambda msg: console.print(f"[dim]{msg}[/dim]")
+            cfg,
+            selected_flows=flows,
+            on_step=lambda msg: console.print(f"[dim]{msg}[/dim]"),
+            max_tasks=max_tasks,
         )
         _finalize_report(cfg, outcomes, send_notify=not no_notify, include_reminders=False)
     finally:
@@ -385,14 +398,27 @@ def run_silent(
 
 @run_app.command("all")
 def run_all(
+    mirror_screen: Annotated[bool, typer.Option("--mirror", "-m", help="跑手机流程时自动弹出 scrcpy 实时投屏窗口")] = False,
+    max_tasks: Annotated[int | None, typer.Option("--max-tasks", "-n", min=1, max=30, help="临时覆盖每个手机流程单轮最大浏览任务数")] = None,
     no_notify: Annotated[bool, typer.Option("--no-notify", help="本次不发送通知推送")] = False,
     config_file: Annotated[Path | None, typer.Option("--config", "-c")] = None,
 ) -> None:
     """一键串行执行后台静默签到 + 安卓真机离线流程 + 金融人工提醒战报。"""
     cfg = _load(config_file)
     outcomes = run_silent_tasks(cfg)
-    outcomes.extend(run_android_flows(cfg))
-    _finalize_report(cfg, outcomes, send_notify=not no_notify, include_reminders=True)
+    mirror_proc = _start_scrcpy_mirror(cfg.adb_address) if mirror_screen else None
+    try:
+        outcomes.extend(
+            run_android_flows(
+                cfg,
+                on_step=lambda msg: console.print(f"[dim]{msg}[/dim]"),
+                max_tasks=max_tasks,
+            )
+        )
+        _finalize_report(cfg, outcomes, send_notify=not no_notify, include_reminders=True)
+    finally:
+        if mirror_proc is not None and mirror_proc.poll() is None:
+            mirror_proc.terminate()
 
 
 if __name__ == "__main__":

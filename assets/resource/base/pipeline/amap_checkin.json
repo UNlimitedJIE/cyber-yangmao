@@ -7,25 +7,35 @@
         "package": "com.autonavi.minimap/com.autonavi.map.activity.SplashActivity"
       }
     },
-    "post_delay": 2500,
-    "rate_limit": 400,
+    "pre_delay": 60,
+    "post_delay": 1800,
+    "rate_limit": 200,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonCancelCrossApp",
       "[JumpBack]CommonDismissPopup",
+      "AmapClickSignNow",
+      "AmapOpenSignEntry",
       "AmapOpenMineTab"
     ]
   },
   "AmapOpenMineTab": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": ["我的"]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": ["我的"],
+          "min_y": 1400
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2200,
+    "pre_delay": 60,
+    "post_delay": 750,
+    "rate_limit": 200,
     "max_hit": 2,
     "next": [
       "GuardFailClosed",
@@ -38,45 +48,57 @@
   },
   "AmapOpenSignEntry": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "每日签到",
-          "签到领",
-          "去签到",
-          "高德积分",
-          "天天得好礼",
-          "签到"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "expected": [
+            "每日签到",
+            "签到领",
+            "去签到",
+            "高德积分",
+            "天天得好礼",
+            "签到"
+          ],
+          "min_y": 180
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2500,
+    "pre_delay": 60,
+    "post_delay": 1000,
+    "rate_limit": 200,
     "max_hit": 3,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",
       "[JumpBack]CommonRetryRefresh",
       "[JumpBack]CommonDismissPopup",
-      "AmapClickSignNow",
-      "AmapDone"
+      "AmapClickSignNow"
     ]
   },
   "AmapClickSignNow": {
     "recognition": {
-      "type": "OCR",
+      "type": "Custom",
       "param": {
-        "expected": [
-          "立即签到",
-          "签到领金币",
-          "领积分",
-          "立即领取",
-          "领取"
-        ]
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["签到", "积分", "高德", "金币"],
+          "expected": [
+            "立即签到",
+            "签到领金币",
+            "领积分",
+            "立即领取",
+            "领取"
+          ],
+          "min_y": 200
+        }
       }
     },
     "action": "Click",
-    "post_delay": 2000,
+    "pre_delay": 60,
+    "post_delay": 750,
+    "rate_limit": 200,
     "max_hit": 4,
     "next": [
       "GuardFailClosed",
@@ -93,8 +115,8 @@
       "param": {
         "custom_action": "HumanDelay",
         "custom_action_param": {
-          "min_sec": 0.8,
-          "max_sec": 1.5
+          "min_sec": 0.2,
+          "max_sec": 0.5
         }
       }
     },

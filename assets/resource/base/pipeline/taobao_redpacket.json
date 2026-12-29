@@ -108,8 +108,8 @@
       "[JumpBack]CommonDismissPopup",
       "TaobaoRedPacketSignIn",
       "TaobaoRedPacketOpenTasks",
-      "TaobaoRedPacketDoBrowseTask",
-      "TaobaoRedPacketDone"
+      "TaobaoRedPacketClaimReward",
+      "TaobaoRedPacketDoBrowseTask"
     ]
   },
   "TaobaoRedPacketOpenTasks": {
@@ -142,7 +142,7 @@
       "[JumpBack]CommonDismissPopup",
       "TaobaoRedPacketClaimReward",
       "TaobaoRedPacketDoBrowseTask",
-      "TaobaoRedPacketDone"
+      "TaobaoRedPacketScrollDrawer"
     ]
   },
   "TaobaoRedPacketClaimReward": {
@@ -171,7 +171,7 @@
       "[JumpBack]CommonDismissPopup",
       "TaobaoRedPacketClaimReward",
       "TaobaoRedPacketDoBrowseTask",
-      "TaobaoRedPacketDone"
+      "TaobaoRedPacketScrollDrawer"
     ]
   },
   "TaobaoRedPacketDoBrowseTask": {
@@ -236,6 +236,40 @@
       "TaobaoRedPacketClaimReward",
       "TaobaoRedPacketDoBrowseTask",
       "TaobaoRedPacketOpenTasks",
+      "TaobaoRedPacketScrollDrawer"
+    ]
+  },
+  "TaobaoRedPacketScrollDrawer": {
+    "recognition": {
+      "type": "Custom",
+      "param": {
+        "custom_recognition": "CachedOcrText",
+        "custom_recognition_param": {
+          "require_screen_keywords": ["赚元宝", "任务", "红包签到", "元宝"],
+          "expected": ["去逛逛", "去浏览", "去看看", "去完成"]
+        }
+      }
+    },
+    "action": {
+      "type": "Swipe",
+      "param": {
+        "begin": [360, 1280, 40, 40],
+        "end": [350, 760, 40, 40],
+        "duration": 260
+      }
+    },
+    "pre_delay": 60,
+    "post_delay": 550,
+    "rate_limit": 200,
+    "max_hit": 3,
+    "next": [
+      "GuardFailClosed",
+      "[JumpBack]GuardCaptchaPause",
+      "[JumpBack]CommonRetryRefresh",
+      "[JumpBack]CommonDismissPopup",
+      "TaobaoRedPacketClaimReward",
+      "TaobaoRedPacketDoBrowseTask",
+      "TaobaoRedPacketScrollDrawer",
       "TaobaoRedPacketDone"
     ]
   },

@@ -6,6 +6,7 @@ from cyber_yangmao.config import SilentTaskConfig, load_config
 from cyber_yangmao.engines.upstream_runner import (
     UpstreamSpec,
     load_upstream_manifest,
+    run_silent_tasks,
     run_single_silent_task,
 )
 from cyber_yangmao.notify import DailyReport, TaskOutcome
@@ -67,3 +68,11 @@ def test_daily_report_renders_outcomes_and_reminders() -> None:
     assert "wps" in md
     assert "🛡️" in md
     assert "云闪付" in md
+
+
+def test_unknown_silent_task_reports_clear_failure() -> None:
+    cfg = load_config()
+    outcomes = run_silent_tasks(cfg, selected_tasks=["unknown_service"])
+    assert len(outcomes) == 1
+    assert outcomes[0].status == "failed"
+    assert "unknown_service" in outcomes[0].summary

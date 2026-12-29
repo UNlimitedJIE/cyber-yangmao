@@ -95,10 +95,12 @@ cym list                                 # 查看全部任务列表
 cym mirror                               # 打开 scrcpy 电脑实时投屏窗口（可随时手动接管）
 cym inspect                              # 实时内存截屏 + 离线 OCR 透视（适配新页面/改版神器！）
 cym sync-upstream                        # 拉取/更新上游开源静默签到仓库
-cym run android taobao_coin --mirror     # 边投屏边跑淘宝淘金币（拟人贝塞尔弧度滑动）
-cym run android alipay_market --mirror   # 边投屏边跑支付宝惊喜市集（行级防下单过滤）
-cym run silent                           # 运行后台静默签到并推送战报
-cym run all                              # 一键运行全部任务
+cym run android taobao_coin --mirror                  # 边投屏边跑淘宝淘金币（默认温和档 8 个）
+cym run android taobao_coin --mirror --max-tasks 12   # 按需调整单轮任务上限
+cym run android taobao_redpacket --mirror             # 边投屏边跑淘宝红包签到
+cym run android alipay_market --mirror                # 边投屏边跑支付宝惊喜市集（行级防下单过滤）
+cym run silent                                        # 运行后台静默签到并推送战报
+cym run all --mirror                                  # 一键运行后台静默 + 安卓真机全部任务
 ```
 
 ---
