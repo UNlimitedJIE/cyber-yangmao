@@ -202,19 +202,19 @@
     "recognition": {
       "type": "Custom",
       "param": {
-        "custom_recognition": "SafeTaskButton",
+        "custom_recognition": "CachedOcrText",
         "custom_recognition_param": {
-          "buttons": ["立即领取", "可领取"],
-          "require_screen_keywords": ["今日累计奖励", "赚金币抵钱", "完成进度"],
-          "min_btn_x": 180,
+          "require_screen_keywords": ["今日累计奖励", "完成进度"],
+          "expected": ["立即领取", "可领取"],
+          "min_x": 180,
           "min_y": 390,
-          "max_y": 510
+          "max_y": 500
         }
       }
     },
     "action": "Click",
     "pre_delay": 60,
-    "post_delay": 500,
+    "post_delay": 600,
     "rate_limit": 200,
     "max_hit": 6,
     "next": [
@@ -300,7 +300,7 @@
     "pre_delay": 60,
     "post_delay": 650,
     "rate_limit": 200,
-    "max_hit": 18,
+    "max_hit": 8,
     "next": [
       "GuardFailClosed",
       "[JumpBack]GuardCaptchaPause",

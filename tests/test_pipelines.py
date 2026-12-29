@@ -36,5 +36,31 @@ def test_common_guard_nodes_exist() -> None:
     job = resource.post_pipeline(cfg.pipeline_dir / "common_guard.json").wait()
     assert job.succeeded
 
-    for required in ("GuardFailClosed", "GuardCaptchaPause", "CommonDismissPopup", "CommonHumanDelay"):
+    for required in (
+        "GuardFailClosed",
+        "GuardCaptchaPause",
+        "CommonRetryRefresh",
+        "CommonCancelCrossApp",
+        "CommonRecoverBack",
+        "CommonDismissPopup",
+        "CommonHumanDelay",
+    ):
         assert resource.get_node_data(required) is not None, f"Missing guard node: {required}"
+
+    # Rate-limit safety: never hammer transient error refresh more than once
+    retry_node = resource.get_node_data("CommonRetryRefresh")
+    assert retry_node is not None and retry_node["max_hit"] == 1
+
+
+def test_taobao_milestone_claim_does_not_collide_with_loan_banner() -> None:
+    cfg = load_config()
+    resource = Resource()
+    assert resource.post_pipeline(cfg.pipeline_dir).wait().succeeded
+    milestone = resource.get_node_data("TaobaoCoinClaimMilestone")
+    assert milestone is not None
+    reco = milestone["recognition"]
+    assert reco["type"] == "Custom"
+    assert reco["param"]["custom_recognition"] == "CachedOcrText"
+    param = reco["param"]["custom_recognition_param"]
+    # Loan banner ("借用30000淘金币") sits around y=524; milestone ROI must stay <= 500
+    assert param["max_y"] <= 500

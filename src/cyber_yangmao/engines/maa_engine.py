@@ -191,6 +191,10 @@ class _CachedOcrTextRecognition(CustomRecognition):
         if isinstance(expected, str):
             expected = [expected]
         require_screen = list(params.get("require_screen_keywords", []))
+        min_x = int(params.get("min_x", 0))
+        max_x = int(params.get("max_x", 99999))
+        min_y = int(params.get("min_y", 0))
+        max_y = int(params.get("max_y", 99999))
         boxes = self._ocr_cache.get_boxes(context, argv.image)
         if require_screen:
             joined = " ".join(b.text for b in boxes)
@@ -198,6 +202,9 @@ class _CachedOcrTextRecognition(CustomRecognition):
                 return None
         for target in expected:
             for b in boxes:
+                bx, by = b.box[0], b.box[1]
+                if bx < min_x or bx > max_x or by < min_y or by > max_y:
+                    continue
                 if target in b.text:
                     return CustomRecognition.AnalyzeResult(
                         box=b.box,
@@ -489,6 +496,7 @@ class _HumanBrowseAction(CustomAction):
 
         end_time = time.monotonic() + duration
         step = 0
+        refreshed_once = False
         while time.monotonic() < end_time:
             # Check safety guard on landing frame and every 3rd swipe for brisk natural cadence
             if step == 0 or step % 3 == 0:
@@ -510,17 +518,24 @@ class _HumanBrowseAction(CustomAction):
                         res = pause.run(context, argv)
                         if not res.success or self._state.stopped_by_guard:
                             return res
-                    # Auto-tap "刷新/重试" if an H5 browse page hits a transient error popup
+                    # Try "刷新/重试" at most ONCE if an H5 page hits a transient error;
+                    # if it persists, stop safely to avoid hammering a rate-limited endpoint.
                     joined_screen = " ".join(texts)
                     if any(
                         err in joined_screen
                         for err in ("系统出了点问题", "系统开小差", "加载失败", "网络异常")
                     ):
+                        if refreshed_once:
+                            self._state.stopped_by_guard = True
+                            self._state.guard_reason = "页面持续报错（疑似短期频控），已主动停止保护账号。"
+                            context.tasker.post_stop()
+                            return CustomAction.RunResult(success=True)
                         for b in boxes:
                             if any(btn in b.text for btn in ("刷新", "重新加载", "重试")):
                                 cx = b.box[0] + b.box[2] // 2
                                 cy = b.box[1] + b.box[3] // 2
                                 controller.post_click(cx, cy).wait()
+                                refreshed_once = True
                                 humanized_sleep(0.8, 1.4)
                                 break
 
